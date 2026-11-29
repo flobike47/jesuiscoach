@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { QueryClientProvider, type UseQueryResult } from '@tanstack/react-query';
 import AppLayout from './AppLayout';
@@ -187,5 +187,33 @@ describe('AppLayout', () => {
     );
     expect(screen.getByText('parcours vers /bien-demarrer')).toBeInTheDocument();
     expect(screen.queryByText('Bien démarrer')).not.toBeInTheDocument();
+  });
+
+  it("/me en échec : propose de réessayer au lieu d'un chargement sans fin", () => {
+    const refetch = vi.fn();
+    vi.mocked(useCoachModule.useMe).mockReturnValue({
+      ...createMeResult('athlete', 'Athlète Démo'),
+      data: undefined,
+      isError: true,
+      isSuccess: false,
+      status: 'error',
+      error: new Error('Délai dépassé'),
+      refetch,
+    } as unknown as UseQueryResult<Me, Error>);
+    render(
+      <QueryClientProvider client={createTestQueryClient()}>
+        <MemoryRouter initialEntries={['/']}>
+          <Routes>
+            <Route element={<AppLayout />}>
+              <Route path="/" element={<div>page qui attend /me</div>} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    expect(screen.queryByText('page qui attend /me')).not.toBeInTheDocument();
+    expect(screen.getByText('Délai dépassé')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }));
+    expect(refetch).toHaveBeenCalled();
   });
 });
