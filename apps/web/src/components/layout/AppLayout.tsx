@@ -4,6 +4,7 @@ import { CalendarDays, Layers, LineChart, Sun, Users, type LucideIcon } from 'lu
 import { useMe } from '@/hooks/useCoach';
 import { IosInstallHint } from '@/components/common/IosInstallHint';
 import { UpdateBanner } from '@/components/common/UpdateBanner';
+import { NavProgress } from '@/components/common/NavProgress';
 
 type Tab = { to: string; label: string; icon: LucideIcon; end?: boolean };
 
@@ -26,6 +27,7 @@ export default function AppLayout() {
   const tabs = me.data?.role === 'athlete' ? ATHLETE_TABS : me.data ? COACH_TABS : [];
   return (
     <>
+      <NavProgress />
       <main>
         <div style={{ maxWidth: 720, margin: '0 auto', padding: '0 16px' }}>
           <UpdateBanner />

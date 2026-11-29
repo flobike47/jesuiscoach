@@ -831,6 +831,54 @@ textarea.field {
   }
 }
 
+/* ---------- Barre de chargement (NavProgress) ---------- */
+
+/* Sous la barre d'état, au-dessus de la barre de navigation. Indéterminée : on
+   ne connaît pas l'avancement, un segment glisse sans fin. */
+.nav-progress {
+  position: fixed;
+  top: env(safe-area-inset-top, 0px);
+  left: 0;
+  right: 0;
+  z-index: 30;
+  height: 3px;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+  view-transition-name: nav-progress;
+}
+.nav-progress.active {
+  opacity: 1;
+  transition-duration: 120ms;
+}
+.nav-progress > span {
+  display: block;
+  width: 35%;
+  height: 100%;
+  border-radius: 0 3px 3px 0;
+  background: var(--tint);
+  transform: translateX(-100%);
+}
+.nav-progress.active > span {
+  animation: nav-progress-slide 1.1s ease-in-out infinite;
+}
+@keyframes nav-progress-slide {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(290%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Pas de mouvement : une barre fixe sur toute la largeur. */
+  .nav-progress > span,
+  .nav-progress.active > span {
+    width: 100%;
+    border-radius: 0;
+    transform: none;
+    animation: none;
+    opacity: 0.7;
+  }
+}
+
 /* ---------- Transitions entre écrans (View Transitions) ---------- */
 
 /* La barre d'onglets ne bouge pas : seul le contenu change. */

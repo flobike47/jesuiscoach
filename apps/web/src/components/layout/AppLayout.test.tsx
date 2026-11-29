@@ -16,6 +16,11 @@ vi.mock('@/components/common/UpdateBanner', () => ({
   UpdateBanner: () => null,
 }));
 
+// useNavigation exige le routeur de données ; ces tests utilisent MemoryRouter.
+vi.mock('@/components/common/NavProgress', () => ({
+  NavProgress: () => null,
+}));
+
 vi.mock('@/hooks/useCoach');
 
 function createMeResult(role: 'coach' | 'athlete', name: string): UseQueryResult<Me, Error> {
