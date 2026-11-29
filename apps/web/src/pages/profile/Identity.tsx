@@ -81,8 +81,18 @@ export default function IdentityPage() {
  * Champs d'identité (cellules d'une Section), partagés par la page Identité et
  * le parcours d'accueil du profil. `values` = valeurs affichées (fiche + brouillon).
  */
-export function IdentityFields({ values, onChange }: { values: IdentityValues; onChange: (patch: Partial<IdentityValues>) => void }) {
+export function IdentityFields({
+  values,
+  onChange,
+  sexRequired = false,
+}: {
+  values: IdentityValues;
+  onChange: (patch: Partial<IdentityValues>) => void;
+  /** Parcours d'accueil : sexe requis, pas de « Non précisé » (rien de sélectionné au départ). */
+  sexRequired?: boolean;
+}) {
   const sexChoice: SexChoice = values.sex ?? 'none';
+  const sexOptions = sexRequired ? SEX_OPTIONS.filter((o) => o.value !== 'none') : SEX_OPTIONS;
   return (
     <>
       <div className="cell">
@@ -101,7 +111,7 @@ export function IdentityFields({ values, onChange }: { values: IdentityValues; o
       </div>
       <div className="cell" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8, padding: '10px 16px' }}>
         <span>Sexe</span>
-        <Segmented<SexChoice> value={sexChoice} options={SEX_OPTIONS} onChange={(c) => onChange({ sex: c === 'none' ? null : c })} label="Sexe" />
+        <Segmented<SexChoice> value={sexChoice} options={sexOptions} onChange={(c) => onChange({ sex: c === 'none' ? null : c })} label="Sexe" />
       </div>
       <div className="cell">
         <NumberStepper label="Taille" value={values.heightCm} onChange={(n) => onChange({ heightCm: n })} min={LIMITS.heightCm.min} max={LIMITS.heightCm.max} step={LIMITS.heightCm.step} unit="cm" />
