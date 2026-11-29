@@ -2,6 +2,7 @@ import { Navigate, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { setNavDirection } from '@/lib/navTransition';
 import { CalendarDays, Layers, LineChart, Sun, Users, type LucideIcon } from 'lucide-react';
 import { useMe } from '@/hooks/useCoach';
+import { Placeholder } from '@/components/ios';
 import { IosInstallHint } from '@/components/common/IosInstallHint';
 import { UpdateBanner } from '@/components/common/UpdateBanner';
 import { NavProgress } from '@/components/common/NavProgress';
@@ -28,6 +29,26 @@ export default function AppLayout() {
   const location = useLocation();
   const tabs = me.data?.role === 'athlete' ? ATHLETE_TABS : me.data ? COACH_TABS : [];
   // Nouvel athlète : sa fiche profil d'abord, puis là où il allait (ex. « Bien démarrer »).
+  // /me en échec (réseau, BFF redémarré, délai dépassé ; un 401 déconnecte
+  // déjà) : sans lui les pages attendent pour toujours. On propose de réessayer.
+  if (me.isError && !me.data) {
+    return (
+      <main>
+        <div className="page" style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 64px)' }}>
+          <Placeholder
+            title="Impossible de charger l’app"
+            action={
+              <button type="button" className="button tinted pressable" disabled={me.isFetching} onClick={() => me.refetch()}>
+                {me.isFetching ? 'Nouvel essai…' : 'Réessayer'}
+              </button>
+            }
+          >
+            {me.error.message}
+          </Placeholder>
+        </div>
+      </main>
+    );
+  }
   if (needsProfileOnboarding(me.data, location.pathname)) {
     return <Navigate to={PROFILE_ONBOARDING_PATH} replace state={{ next: location.pathname + location.search }} />;
   }
