@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { auth, resetDb, setupTestDb } from './helpers.js';
+import { isoDay } from '../src/lib/summary.js';
 
 vi.hoisted(() => {
   process.env.DEMO_MODE = 'true';
@@ -56,11 +57,14 @@ describe('routes équipe (mode démo)', () => {
   });
 
   it("envoie une séance aux athlètes de l'équipe uniquement", async () => {
+    // Dans 30 jours : hors de la fenêtre lue par le test des séances réalisées
+    // (le démo garde cette séance en mémoire pour tout le fichier).
+    const date = isoDay(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000));
     const res = await app.inject({
       method: 'POST',
       url: '/api/workouts',
       headers: auth('token-a'),
-      payload: { athleteIds: ['demo-1', 'demo-2', 'i999'], date: '2026-11-28', name: 'Seuil 3×10', description: '- 10m 95%' },
+      payload: { athleteIds: ['demo-1', 'demo-2', 'i999'], date, name: 'Seuil 3×10', description: '- 10m 95%' },
     });
     expect(res.statusCode).toBe(200);
     expect(res.json().results).toMatchObject([{ id: 'demo-1', ok: true }, { id: 'demo-2', ok: true }]);
@@ -114,7 +118,12 @@ describe('fil et calendrier (mode démo)', () => {
   });
 
   it('indique les séances réalisées (une sortie le même jour en démo)', async () => {
-    const res = await app.inject({ method: 'GET', url: '/api/athletes/demo-1/calendar?from=2026-10-27&to=2026-11-23', headers: auth('token-a') });
+    // Le démo ne prévoit des séances que sur les 7 derniers jours : la fenêtre
+    // suit donc la date du jour (28 jours jusqu'à aujourd'hui), jamais figée.
+    const to = new Date();
+    const from = new Date(to.getTime() - 27 * 24 * 60 * 60 * 1000);
+    const res = await app.inject({ method: 'GET', url: `/api/athletes/demo-1/calendar?from=${isoDay(from)}&to=${isoDay(to)}`, headers: auth('token-a') });
+    expect(res.statusCode).toBe(200);
     const { events, activities, doneEventIds } = res.json() as {
       events: Array<{ id: string; category: string; start_date_local: string }>;
       activities: Array<{ start_date_local: string; type: string }>;
