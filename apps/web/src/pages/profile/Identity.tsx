@@ -35,11 +35,10 @@ export default function IdentityPage() {
     );
   }
 
-  const v = <K extends keyof IdentityValues>(k: K): IdentityValues[K] => (k in draft ? ((draft[k] ?? null) as IdentityValues[K]) : data.identity[k]);
+  const current: IdentityValues = { ...data.identity, ...draft };
   const set = (patch: Partial<IdentityValues>) => setDraft((d) => ({ ...d, ...patch }));
   const patch = changedOf(draft, data.identity);
   const dirty = Object.keys(patch).length > 0;
-  const sexChoice: SexChoice = v('sex') ?? 'none';
 
   async function onSave() {
     try {
@@ -62,33 +61,7 @@ export default function IdentityPage() {
     >
       <CoachNote profile={data} self={self} />
       <Section footer="Ces valeurs sont envoyées à Intervals.icu. Le poids et la FC de repos vont aussi dans la forme du jour d’Intervals.icu.">
-        <div className="cell">
-          <label htmlFor="identity-birth" style={{ flex: 1 }}>
-            Date de naissance
-          </label>
-          <input
-            id="identity-birth"
-            type="date"
-            value={v('birthDate') ?? ''}
-            min={LIMITS.birthMin}
-            max={maxBirthDate(todayIso())}
-            onChange={(e) => set({ birthDate: e.target.value || null })}
-            style={{ fontSize: 16, background: 'transparent', color: 'var(--label)', border: 0 }}
-          />
-        </div>
-        <div className="cell" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8, padding: '10px 16px' }}>
-          <span>Sexe</span>
-          <Segmented<SexChoice> value={sexChoice} options={SEX_OPTIONS} onChange={(c) => set({ sex: c === 'none' ? null : c })} label="Sexe" />
-        </div>
-        <div className="cell">
-          <NumberStepper label="Taille" value={v('heightCm')} onChange={(n) => set({ heightCm: n })} min={LIMITS.heightCm.min} max={LIMITS.heightCm.max} step={LIMITS.heightCm.step} unit="cm" />
-        </div>
-        <div className="cell">
-          <NumberStepper label="Poids" value={v('weightKg')} onChange={(n) => set({ weightKg: n })} min={LIMITS.weightKg.min} max={LIMITS.weightKg.max} step={LIMITS.weightKg.step} unit="kg" />
-        </div>
-        <div className="cell">
-          <NumberStepper label="FC de repos" value={v('restingHr')} onChange={(n) => set({ restingHr: n })} min={LIMITS.restingHr.min} max={LIMITS.restingHr.max} step={LIMITS.restingHr.step} unit="bpm" />
-        </div>
+        <IdentityFields values={current} onChange={set} />
       </Section>
       <div style={{ padding: '0 0 16px' }}>
         {save.error && (
@@ -101,5 +74,44 @@ export default function IdentityPage() {
       {/* Partage de la courbe du poids : décision de l'athlète seul. */}
       {self && <WeightSharingSection />}
     </Page>
+  );
+}
+
+/**
+ * Champs d'identité (cellules d'une Section), partagés par la page Identité et
+ * le parcours d'accueil du profil. `values` = valeurs affichées (fiche + brouillon).
+ */
+export function IdentityFields({ values, onChange }: { values: IdentityValues; onChange: (patch: Partial<IdentityValues>) => void }) {
+  const sexChoice: SexChoice = values.sex ?? 'none';
+  return (
+    <>
+      <div className="cell">
+        <label htmlFor="identity-birth" style={{ flex: 1 }}>
+          Date de naissance
+        </label>
+        <input
+          id="identity-birth"
+          type="date"
+          value={values.birthDate ?? ''}
+          min={LIMITS.birthMin}
+          max={maxBirthDate(todayIso())}
+          onChange={(e) => onChange({ birthDate: e.target.value || null })}
+          style={{ fontSize: 16, background: 'transparent', color: 'var(--label)', border: 0 }}
+        />
+      </div>
+      <div className="cell" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8, padding: '10px 16px' }}>
+        <span>Sexe</span>
+        <Segmented<SexChoice> value={sexChoice} options={SEX_OPTIONS} onChange={(c) => onChange({ sex: c === 'none' ? null : c })} label="Sexe" />
+      </div>
+      <div className="cell">
+        <NumberStepper label="Taille" value={values.heightCm} onChange={(n) => onChange({ heightCm: n })} min={LIMITS.heightCm.min} max={LIMITS.heightCm.max} step={LIMITS.heightCm.step} unit="cm" />
+      </div>
+      <div className="cell">
+        <NumberStepper label="Poids" value={values.weightKg} onChange={(n) => onChange({ weightKg: n })} min={LIMITS.weightKg.min} max={LIMITS.weightKg.max} step={LIMITS.weightKg.step} unit="kg" />
+      </div>
+      <div className="cell">
+        <NumberStepper label="FC de repos" value={values.restingHr} onChange={(n) => onChange({ restingHr: n })} min={LIMITS.restingHr.min} max={LIMITS.restingHr.max} step={LIMITS.restingHr.step} unit="bpm" />
+      </div>
+    </>
   );
 }

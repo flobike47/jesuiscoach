@@ -120,6 +120,8 @@ export interface AssignResult {
 export const api = {
   status: () => get<PublicStatus>('/public/status'),
   me: () => get<Me>('/me'),
+  /** Parcours d'accueil du profil terminé ou reporté (« Plus tard »). */
+  markProfileOnboarded: () => post<{ profileOnboarded: true }>('/me/profile-onboarding', {}),
   setup: (refresh = false) => get<SetupStatus>('/me/setup', refresh ? { refresh: 1 } : undefined),
   team: () => get<{ athletes: AthleteSummary[]; errors: Array<{ id: string; error: string }> }>('/team'),
   feed: () => get<{ items: FeedItem[] }>('/feed'),

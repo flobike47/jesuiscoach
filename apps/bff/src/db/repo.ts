@@ -44,6 +44,19 @@ export async function upsertUser(athleteId: string, name: string, promoteToCoach
   return rows[0];
 }
 
+/* ---------- Parcours d'accueil du profil (migration 016) ---------- */
+
+/** true si l'utilisateur a terminé ou reporté le parcours (ou n'existe pas : rien à proposer). */
+export async function profileOnboarded(userId: string): Promise<boolean> {
+  const { rows } = await db().query<{ done: boolean }>('select profile_onboarded_at is not null as done from users where id = $1', [userId]);
+  return rows[0]?.done ?? true;
+}
+
+/** Marque le parcours fait, une seule fois : la première date est conservée. */
+export async function markProfileOnboarded(userId: string): Promise<void> {
+  await db().query('update users set profile_onboarded_at = coalesce(profile_onboarded_at, now()) where id = $1', [userId]);
+}
+
 /* ---------- Jetons Intervals.icu (chiffrés) ---------- */
 
 export async function saveIntervalsToken(userId: string, tokenEnc: string, scope: string): Promise<void> {

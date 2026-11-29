@@ -10,6 +10,8 @@ export interface Me {
   name: string;
   athleteId: string;
   demo: boolean;
+  /** Parcours d'accueil du profil terminé ou reporté (toujours true pour un coach). */
+  profileOnboarded: boolean;
 }
 
 /** Réglages de connexion Intervals.icu (« Bien démarrer ») ; null = non lisible. */
