@@ -1,5 +1,6 @@
 import type { PushSupport } from '@/lib/push';
 import type { Me, SetupStatus } from '@/types';
+import type { IdentityValues, PhysioValues } from '@/services/profileApi';
 
 /**
  * Checklist « Bien démarrer » de l'athlète invité : réglages Intervals.icu
@@ -123,4 +124,32 @@ export function needsProfileOnboarding(me: Me | undefined, pathname: string): bo
 export function onboardingNext(state: unknown): string {
   const next = (state as { next?: unknown } | null)?.next;
   return typeof next === 'string' && next.startsWith('/') && !next.startsWith('//') && next !== PROFILE_ONBOARDING_PATH ? next : '/';
+}
+
+/**
+ * Champs requis du parcours (identité et physiologie vélo obligatoires) :
+ * libellés de ceux qui manquent encore, dans l'ordre de l'écran. FC de repos
+ * et FC seuil restent facultatives (souvent inconnues au départ).
+ */
+export function missingIdentity(v: IdentityValues): string[] {
+  const out: string[] = [];
+  if (!v.birthDate) out.push('date de naissance');
+  if (!v.sex) out.push('sexe');
+  if (v.heightCm == null) out.push('taille');
+  if (v.weightKg == null) out.push('poids');
+  return out;
+}
+
+export function missingRidePhysio(v: PhysioValues): string[] {
+  const out: string[] = [];
+  if (v.ftp == null) out.push('FTP');
+  if (v.maxHr == null) out.push('FC max');
+  return out;
+}
+
+/** « À remplir : taille et poids. » */
+export function missingLabel(fields: string[]): string | null {
+  if (fields.length === 0) return null;
+  const list = fields.length < 2 ? fields[0] : `${fields.slice(0, -1).join(', ')} et ${fields[fields.length - 1]}`;
+  return `À remplir : ${list}.`;
 }
