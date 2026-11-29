@@ -155,13 +155,15 @@ export function Segmented<T extends string>({
   onChange: (v: T) => void;
   label: string;
 }) {
-  const index = Math.max(0, options.findIndex((o) => o.value === value));
+  // Aucune option choisie (valeur hors liste) : pas de curseur, rien ne paraît sélectionné.
+  const found = options.findIndex((o) => o.value === value);
+  const index = Math.max(0, found);
   return (
     <div className="segmented" role="tablist" aria-label={label}>
       <span
         className="segmented-thumb"
         aria-hidden
-        style={{ width: `calc((100% - 4px) / ${options.length})`, transform: `translateX(${index * 100}%)` }}
+        style={{ width: `calc((100% - 4px) / ${options.length})`, transform: `translateX(${index * 100}%)`, opacity: found === -1 ? 0 : undefined }}
       />
       {options.map((o) => (
         <button

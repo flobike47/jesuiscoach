@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildChecklist, inviteMessage, needsProfileOnboarding, onboardingNext, PROFILE_ONBOARDING_PATH, type DeviceState } from './onboarding';
+import { buildChecklist, inviteMessage, missingIdentity, missingLabel, missingRidePhysio, needsProfileOnboarding, onboardingNext, PROFILE_ONBOARDING_PATH, type DeviceState } from './onboarding';
 import type { Me } from '@/types';
 
 const dev = (sync: boolean | null, upload: boolean | null) => [{ provider: 'garmin' as const, label: 'Garmin', sync, uploadWorkouts: upload }];
@@ -109,5 +109,23 @@ describe('onboardingNext', () => {
     expect(onboardingNext({ next: '//exemple.fr' })).toBe('/');
     expect(onboardingNext({ next: PROFILE_ONBOARDING_PATH })).toBe('/');
     expect(onboardingNext({ next: 42 })).toBe('/');
+  });
+});
+
+describe('champs requis du parcours', () => {
+  it('identité : naissance, sexe, taille, poids ; FC de repos facultative', () => {
+    expect(missingIdentity({ birthDate: null, sex: null, heightCm: null, weightKg: null, restingHr: null })).toEqual(['date de naissance', 'sexe', 'taille', 'poids']);
+    expect(missingIdentity({ birthDate: '1990-05-04', sex: 'M', heightCm: 180, weightKg: 72, restingHr: null })).toEqual([]);
+  });
+
+  it('physio vélo : FTP et FC max ; FC seuil facultative', () => {
+    expect(missingRidePhysio({ ftp: null, lthr: null, maxHr: null, thresholdSecs: null })).toEqual(['FTP', 'FC max']);
+    expect(missingRidePhysio({ ftp: 250, lthr: null, maxHr: 190, thresholdSecs: null })).toEqual([]);
+  });
+
+  it('message lisible', () => {
+    expect(missingLabel([])).toBeNull();
+    expect(missingLabel(['poids'])).toBe('À remplir : poids.');
+    expect(missingLabel(['sexe', 'taille', 'poids'])).toBe('À remplir : sexe, taille et poids.');
   });
 });
