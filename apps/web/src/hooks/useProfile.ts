@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { profileApi, type IdentityValues, type PhysioValues, type ProfileView, type Suggestion } from '@/services/profileApi';
-import type { Sport } from '@/types';
+import { api } from '@/services/api';
+import type { Me, Sport } from '@/types';
 
 /**
  * Fiche profil. Les écritures renvoient la fiche complète : on la pose dans le
@@ -88,5 +89,18 @@ export function useDeleteTest(athleteId: string) {
   return useMutation({
     mutationFn: (testId: string) => profileApi.deleteTest(athleteId, testId),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['profile-tests', athleteId] }),
+  });
+}
+
+/**
+ * Parcours d'accueil du profil terminé ou reporté. Le cache de /me est mis à
+ * jour AVANT la navigation : sans ça, la garde du layout (useMe, 5 min de
+ * fraîcheur) renverrait l'athlète vers le parcours.
+ */
+export function useFinishProfileOnboarding() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.markProfileOnboarded(),
+    onSuccess: () => qc.setQueryData<Me>(['me'], (me) => (me ? { ...me, profileOnboarded: true } : me)),
   });
 }

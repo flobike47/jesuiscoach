@@ -73,6 +73,8 @@ export const router = createBrowserRouter(
             { path: 'bien-demarrer', lazy: page(() => import('@/pages/Welcome')) },
             // Fiche profil (A1 : identité, physiologie ; A2 : disponibilités, santé et matériel)
             { path: 'profil', lazy: page(() => import('@/pages/profile/Profile')) },
+            // Parcours d'accueil du nouvel athlète (garde dans AppLayout)
+            { path: 'profil/bienvenue', lazy: page(() => import('@/pages/profile/Onboarding')) },
             { path: 'profil/identite', lazy: page(() => import('@/pages/profile/Identity')) },
             { path: 'profil/physiologie', lazy: page(() => import('@/pages/profile/Physiology')) },
             { path: 'profil/disponibilites', lazy: page(() => import('@/pages/profile/Availability')) },

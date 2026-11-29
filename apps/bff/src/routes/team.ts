@@ -4,6 +4,7 @@ import { config } from '../config.js';
 import { randomToken } from '../lib/crypto.js';
 import { insertInvitation } from '../db/repo.js';
 import { appFitness, storeOf, withAppLoad } from '../activityStore.js';
+import { finishProfileOnboarding, isProfileOnboarded } from '../onboardingStore.js';
 import { fitnessPoints } from '../lib/fitness.js';
 import { matchPlan } from '../lib/plan.js';
 import { isoDay, summarize } from '../lib/summary.js';
@@ -19,7 +20,15 @@ export async function registerTeamRoutes(app: FastifyInstance) {
   /** Profil courant : rôle, nom, mode démo. */
   app.get('/me', async (req) => {
     const me = requireUser(req);
-    return { role: me.role, name: me.name, athleteId: me.athleteId, demo: config.demoMode };
+    return { role: me.role, name: me.name, athleteId: me.athleteId, demo: config.demoMode, profileOnboarded: await isProfileOnboarded(me) };
+  });
+
+  /** Parcours d'accueil du profil terminé ou reporté (« Plus tard ») : l'app ne le propose plus. */
+  app.post('/me/profile-onboarding', async (req) => {
+    const me = requireUser(req);
+    if (me.role !== 'athlete') throw new Forbidden('Réservé à l’athlète');
+    await finishProfileOnboarding(me);
+    return { profileOnboarded: true };
   });
 
   /** État public : le web adapte l'écran de connexion (démo, Intervals configuré). */

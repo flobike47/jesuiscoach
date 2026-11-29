@@ -1,6 +1,6 @@
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
-import { MemoryRouter, Routes, Route } from 'react-router-dom';
+import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { QueryClientProvider, type UseQueryResult } from '@tanstack/react-query';
 import AppLayout from './AppLayout';
 import { createTestQueryClient } from '@/hooks/test-utils';
@@ -23,8 +23,8 @@ vi.mock('@/components/common/NavProgress', () => ({
 
 vi.mock('@/hooks/useCoach');
 
-function createMeResult(role: 'coach' | 'athlete', name: string): UseQueryResult<Me, Error> {
-  const me: Me = { role, name, athleteId: 'test-id', demo: true };
+function createMeResult(role: 'coach' | 'athlete', name: string, profileOnboarded = true): UseQueryResult<Me, Error> {
+  const me: Me = { role, name, athleteId: 'test-id', demo: true, profileOnboarded };
   return {
     data: me,
     isLoading: false,
@@ -165,5 +165,27 @@ describe('AppLayout', () => {
     );
 
     expect(screen.getByTestId('home-content')).toBeInTheDocument();
+  });
+
+  it('envoie un nouvel athlète vers son profil, puis là où il allait', () => {
+    vi.mocked(useCoachModule.useMe).mockReturnValue(createMeResult('athlete', 'Athlète Démo', false));
+    function Next() {
+      const { state } = useLocation();
+      return <div>parcours vers {(state as { next: string }).next}</div>;
+    }
+    render(
+      <QueryClientProvider client={createTestQueryClient()}>
+        <MemoryRouter initialEntries={['/bien-demarrer']}>
+          <Routes>
+            <Route element={<AppLayout />}>
+              <Route path="/bien-demarrer" element={<div>Bien démarrer</div>} />
+              <Route path="/profil/bienvenue" element={<Next />} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    expect(screen.getByText('parcours vers /bien-demarrer')).toBeInTheDocument();
+    expect(screen.queryByText('Bien démarrer')).not.toBeInTheDocument();
   });
 });

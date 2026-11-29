@@ -1,5 +1,5 @@
 import type { PushSupport } from '@/lib/push';
-import type { SetupStatus } from '@/types';
+import type { Me, SetupStatus } from '@/types';
 
 /**
  * Checklist « Bien démarrer » de l'athlète invité : réglages Intervals.icu
@@ -105,4 +105,22 @@ export function inviteMessage(url: string, coachName?: string): string {
     'Avant d’ouvrir le lien : crée un compte Intervals.icu (gratuit) et relie ta montre ou ton compteur (Garmin, Coros, Wahoo…) directement, pas via Strava.',
     `Lien personnel, valable 7 jours et utilisable une seule fois : ${url}`,
   ].join('\n\n');
+}
+
+/** Parcours d'accueil du profil (identité, physiologie vélo, puis le reste en option). */
+export const PROFILE_ONBOARDING_PATH = '/profil/bienvenue';
+
+/**
+ * L'athlète doit-il être envoyé vers le parcours d'accueil du profil ?
+ * Seulement si /me dit explicitement « pas fait » (un ancien BFF sans le champ
+ * ne bloque personne) et hors du parcours lui-même.
+ */
+export function needsProfileOnboarding(me: Me | undefined, pathname: string): boolean {
+  return me?.role === 'athlete' && me.profileOnboarded === false && pathname !== PROFILE_ONBOARDING_PATH;
+}
+
+/** Destination après le parcours : un chemin interne, jamais une URL externe ni le parcours lui-même. */
+export function onboardingNext(state: unknown): string {
+  const next = (state as { next?: unknown } | null)?.next;
+  return typeof next === 'string' && next.startsWith('/') && !next.startsWith('//') && next !== PROFILE_ONBOARDING_PATH ? next : '/';
 }
