@@ -7,8 +7,8 @@ import { Link } from 'react-router-dom';
  * réellement : à mettre à jour (avec la date) dès qu'un traitement change.
  */
 
-const UPDATED_FR = '25 novembre 2026';
-const UPDATED_EN = 'November 25, 2026';
+const UPDATED_FR = '30 novembre 2026';
+const UPDATED_EN = 'November 30, 2026';
 const CONTACT = 'flobordignon@hotmail.fr';
 const OWNER = 'Florian Bordignon';
 const SITE = 'https://jesuiscoach.fb-cloud.fr';
@@ -50,8 +50,8 @@ export default function Privacy() {
             </>,
             <>
               <strong>Données d'entraînement lues sur Intervals.icu</strong> : sorties (date, durée, distance, puissance,
-              fréquence cardiaque, charge), indicateurs de forme et séances du calendrier. Intervals.icu reste la source de
-              ces données. L'application garde une copie de chaque sortie : son résumé et ses courbes seconde par seconde
+              fréquence cardiaque, charge), indicateurs de forme, poids et réglages de ton compte (appareils reliés). Intervals.icu
+              reste la source de ces données. L'application garde une copie de chaque sortie : son résumé et ses courbes seconde par seconde
               (puissance, fréquence cardiaque, cadence, vitesse, altitude, distance ; aucune position GPS). Cette copie est
               conservée tant que ton compte existe, puis effacée avec lui. Elle sert à calculer dans l'application la
               puissance pondérée, l'intensité, la charge et la forme, à partir de ton profil. Les autres données lues sont
@@ -59,13 +59,22 @@ export default function Privacy() {
               est gardé 30 jours.
             </>,
             <>
+              <strong>Calendrier et objectifs</strong> : séances, compétitions (priorité, distance, objectif), notes, jours de
+              repos et objectifs (valeur visée, échéance, note), créés dans l'app par toi ou ton coach, ou importés
+              d'Intervals.icu. Ils sont conservés dans l'app tant que ton compte existe ; les séances, compétitions, notes et
+              jours de repos sont recopiés dans ton calendrier Intervals.icu, les objectifs restent dans l'app.
+            </>,
+            <>
               <strong>Ressenti saisi dans l'app</strong> : humeur, effort perçu et note libre, conservés jusqu'à la
               suppression du compte.
             </>,
             <>
-              <strong>Profil saisi dans l'app</strong> : date de naissance, sexe, taille, poids, valeurs physiologiques
-              (FTP, fréquence cardiaque seuil, VMA) et résultats de tests. Les valeurs qui ont un équivalent dans Intervals.icu
-              y sont envoyées pour calculer tes zones ; une fois envoyées, elles y restent selon ses propres règles.
+              <strong>Profil</strong> : date de naissance, sexe, taille, poids, valeurs physiologiques (FTP, fréquence
+              cardiaque maximale, de repos et seuil, VMA) et résultats de tests. À la première connexion, l'app te demande
+              ta date de naissance, ton sexe, ta taille, ton poids, ta FTP et ta fréquence cardiaque maximale : sans elles,
+              ton coach ne peut calculer ni tes zones, ni ta charge, ni ta puissance rapportée au poids. Les autres valeurs
+              sont facultatives. Les valeurs qui ont un équivalent dans Intervals.icu y sont envoyées pour calculer tes
+              zones ; une fois envoyées, elles y restent selon ses propres règles.
             </>,
             <>
               <strong>Disponibilités et matériel</strong> : jours et durées d'entraînement, lieu et créneau préférés,
@@ -76,6 +85,12 @@ export default function Privacy() {
               <strong>Données de santé</strong> : blessures et limitations (titre, dates, sports à éviter, note). Elles
               sont saisies volontairement, visibles uniquement par toi et ton coach, jamais transmises à un tiers ni à
               Intervals.icu, et effacées avec ton compte.
+            </>,
+            <>
+              <strong>Compteur Wahoo</strong>, seulement si tu le relies : ton identifiant Wahoo et les jetons d'accès,
+              chiffrés comme celui d'Intervals.icu et jamais affichés, ainsi que la liste des séances envoyées au compteur.
+              Les sorties que Wahoo renvoie sont gardées comme les autres (voir plus haut). Tout est effacé quand tu
+              déconnectes le compteur ou supprimes ton compte.
             </>,
             <>
               <strong>Notifications</strong> : adresse d'abonnement fournie par ton navigateur (Apple, Google, Mozilla ou
@@ -93,26 +108,45 @@ export default function Privacy() {
         />
         <P>
           Aucun mot de passe n'est demandé ni stocké : la connexion passe par Intervals.icu. Aucun cookie n'est utilisé ;
-          l'app garde seulement ton jeton de session et tes préférences (thème) dans le stockage local de ton navigateur.
+          l'app garde seulement ton jeton de session et tes préférences d'affichage (thème, aide à l'installation masquée)
+          dans le stockage local de ton navigateur.
         </P>
 
         <H2>Finalités et base légale</H2>
         <P>
           Les données servent uniquement à faire fonctionner le coaching : afficher ta forme et tes sorties, prévenir ton
           coach d'une nouvelle sortie ou d'une alerte (fatigue, inactivité), et synchroniser les séances avec ta montre via
-          Intervals.icu. La base légale est ton consentement, donné en connectant ton compte Intervals.icu ; les journaux
-          techniques relèvent de l'intérêt légitime (sécurité du service). Les données de profil et de santé sont saisies
-          volontairement : ton consentement explicite est la base légale, et tu peux le retirer à tout moment en effaçant
-          la donnée ou ton compte.
+          Intervals.icu. Base légale :
+        </P>
+        <List
+          items={[
+            <>
+              <strong>le service de coaching que tu demandes</strong> en connectant ton compte Intervals.icu : identité,
+              données d'entraînement, calendrier, objectifs, ressenti et valeurs de profil demandées à la première connexion,
+              sans lesquelles l'app ne peut pas fonctionner ;
+            </>,
+            <>
+              <strong>ton consentement explicite</strong> pour les données de santé (blessures et limitations), le partage
+              de l'évolution de ton poids, les valeurs de profil facultatives, le compteur Wahoo et les notifications : tu
+              le retires à tout moment en effaçant la donnée, en désactivant l'option ou en supprimant ton compte ;
+            </>,
+            <>
+              <strong>l'intérêt légitime</strong> (sécurité du service) pour les journaux techniques.
+            </>,
+          ]}
+        />
+        <P>
+          Tu peux arrêter à tout moment : supprimer ton compte efface tout, comme décrit plus bas.
         </P>
 
         <H2>Qui voit tes données</H2>
         <List
           items={[
             <>
-              Toi, et le coach qui t'a invité dans son équipe. Les autres athlètes ne voient pas tes données. Ton coach peut
-              consulter et modifier ta fiche profil (disponibilités, matériel, blessures) : la dernière modification est
-              signalée sur ta fiche (« Modifié par ton coach le… »).
+              Toi, et le coach qui t'a invité dans son équipe. Les autres athlètes ne voient pas tes données. Ton coach voit
+              tes sorties, ta forme, ton ressenti, ton calendrier, tes objectifs et ta fiche profil (identité, physiologie,
+              disponibilités, matériel, blessures). Il peut modifier ta fiche profil, ton calendrier et tes objectifs : la
+              dernière modification de ta fiche est signalée (« Modifié par ton coach le… »).
             </>,
             <>
               <strong>Évolution de ton poids</strong> : toi seul vois la courbe de ton poids, sauf si tu autorises ton coach
@@ -143,8 +177,11 @@ export default function Privacy() {
         <P>
           Tu peux demander l'accès à tes données, leur rectification, leur suppression ou leur export, et t'opposer à leur
           traitement, en écrivant à <Mail />. Réponse sous 30 jours. Tu peux aussi supprimer ton compte toi-même (Réglages →
-          Supprimer mon compte) : cela efface ton compte, ton jeton, tes ressentis, ta fiche profil (disponibilités, matériel,
-          exceptions, blessures) et tes abonnements aux notifications, et coupe l'accès de l'app à Intervals.icu.
+          Supprimer mon compte) : cela efface ton compte, ton jeton, la copie de tes sorties, ton calendrier et tes
+          objectifs dans l'app, tes ressentis, ta fiche profil (identité, physiologie, disponibilités, matériel, exceptions,
+          blessures), ta connexion Wahoo et tes abonnements aux notifications, et coupe l'accès de l'app à Intervals.icu.
+          Ce qui a déjà été envoyé à Intervals.icu (séances, valeurs de profil) y reste selon ses propres règles. Les
+          sauvegardes, conservées 14 jours, disparaissent ensuite d'elles-mêmes.
         </P>
         <P>
           Tu peux aussi couper l'accès à tout moment depuis Intervals.icu (Settings → Apps) : l'application ne peut alors
@@ -187,7 +224,8 @@ export default function Privacy() {
             </>,
             <>
               <strong>Training data read from Intervals.icu</strong>: activities (date, duration, distance, power, heart
-              rate, load), fitness metrics and calendar workouts. Intervals.icu remains the source of this data. The app keeps
+              rate, load), fitness metrics, weight and your account settings (linked devices). Intervals.icu remains the
+              source of this data. The app keeps
               a copy of each activity: its summary and its second-by-second curves (power, heart rate, cadence, speed,
               altitude, distance; no GPS position). This copy is kept as long as your account exists, then deleted with it.
               It is used to compute, in the app and from your profile, the weighted power, intensity, load and form. Other
@@ -195,13 +233,21 @@ export default function Privacy() {
               notified are kept for 30 days.
             </>,
             <>
+              <strong>Calendar and goals</strong>: workouts, races (priority, distance, target), notes, rest days and goals
+              (target value, due date, note), created in the app by you or your coach, or imported from Intervals.icu. They
+              are kept in the app as long as your account exists; workouts, races, notes and rest days are copied to your
+              Intervals.icu calendar, goals stay in the app.
+            </>,
+            <>
               <strong>Check-ins entered in the app</strong>: mood, perceived effort and free-text note, kept until account
               deletion.
             </>,
             <>
-              <strong>Profile entered in the app</strong>: date of birth, sex, height, weight, physiological values (FTP,
-              threshold heart rate, maximal aerobic speed (VMA)) and test results. Values that have an equivalent in
-              Intervals.icu are sent there to compute your zones; once sent, they stay there under its own rules.
+              <strong>Profile</strong>: date of birth, sex, height, weight, physiological values (FTP, maximum, resting and
+              threshold heart rate, maximal aerobic speed (VMA)) and test results. At first sign-in, the app asks for your
+              date of birth, sex, height, weight, FTP and maximum heart rate: without them, your coach cannot compute your
+              zones, your load or your power-to-weight ratio. The other values are optional. Values that have an equivalent
+              in Intervals.icu are sent there to compute your zones; once sent, they stay there under its own rules.
             </>,
             <>
               <strong>Availability and equipment</strong>: training days and durations, preferred place and time slot,
@@ -212,6 +258,12 @@ export default function Privacy() {
               <strong>Health data</strong>: injuries and limitations (title, dates, sports to avoid, note). They are
               entered voluntarily, visible only to you and your coach, never passed on to a third party or to
               Intervals.icu, and deleted with your account.
+            </>,
+            <>
+              <strong>Wahoo computer</strong>, only if you connect it: your Wahoo user ID and access tokens, encrypted like
+              the Intervals.icu one and never displayed, plus the list of workouts sent to the computer. Rides sent back by
+              Wahoo are kept like the others (see above). Everything is deleted when you disconnect the computer or delete
+              your account.
             </>,
             <>
               <strong>Notifications</strong>: subscription endpoint provided by your browser (Apple, Google, Mozilla or
@@ -229,25 +281,43 @@ export default function Privacy() {
         />
         <P>
           No password is requested or stored: sign-in goes through Intervals.icu. No cookies are used; the app only keeps
-          your session token and preferences (theme) in your browser's local storage.
+          your session token and display preferences (theme, dismissed install hint) in your browser's local storage.
         </P>
 
         <H2>Purposes and legal basis</H2>
         <P>
           Data is used only to run the coaching features: showing your fitness and rides, notifying your coach of a new
-          ride or alert (fatigue, inactivity), and syncing workouts to your watch through Intervals.icu. The legal basis is
-          your consent, given by connecting your Intervals.icu account; technical logs rely on legitimate interest
-          (service security). Profile and health data are entered voluntarily: your explicit consent is the legal basis, and
-          you can withdraw it at any time by deleting the data or your account.
+          ride or alert (fatigue, inactivity), and syncing workouts to your watch through Intervals.icu. Legal basis:
+        </P>
+        <List
+          items={[
+            <>
+              <strong>the coaching service you request</strong> by connecting your Intervals.icu account: identity, training
+              data, calendar, goals, check-ins and the profile values asked for at first sign-in, without which the app
+              cannot work;
+            </>,
+            <>
+              <strong>your explicit consent</strong> for health data (injuries and limitations), sharing your weight history,
+              optional profile values, the Wahoo computer and notifications: you withdraw it at any time by deleting the data,
+              turning the option off or deleting your account;
+            </>,
+            <>
+              <strong>legitimate interest</strong> (service security) for technical logs.
+            </>,
+          ]}
+        />
+        <P>
+          You can stop at any time: deleting your account removes everything, as described below.
         </P>
 
         <H2>Who can see your data</H2>
         <List
           items={[
             <>
-              You, and the coach who invited you to their team. Other athletes cannot see your data. Your coach can view and
-              change your profile sheet (availability, equipment, injuries); the last change is shown on your sheet ("Changed
-              by your coach on…").
+              You, and the coach who invited you to their team. Other athletes cannot see your data. Your coach sees your
+              rides, fitness, check-ins, calendar, goals and profile sheet (identity, physiology, availability, equipment,
+              injuries). They can change your profile sheet, calendar and goals; the last change to your sheet is shown
+              ("Changed by your coach on…").
             </>,
             <>
               <strong>Weight history</strong>: only you can see your weight curve, unless you allow your coach to see it
@@ -274,8 +344,10 @@ export default function Privacy() {
         <P>
           You can request access to, correction, deletion or export of your data, and object to its processing, by writing
           to <Mail />. Answer within 30 days. You can also delete your account yourself (Settings → Delete my account):
-          this removes your account, token, check-ins, profile sheet (availability, equipment, exceptions, injuries) and
-          notification subscriptions, and revokes the app's access to Intervals.icu.
+          this removes your account, token, the copy of your rides, your calendar and goals in the app, check-ins, profile
+          sheet (identity, physiology, availability, equipment, exceptions, injuries), Wahoo connection and notification
+          subscriptions, and revokes the app's access to Intervals.icu. What was already sent to Intervals.icu (workouts,
+          profile values) stays there under its own rules. Backups, kept 14 days, then expire on their own.
         </P>
         <P>
           You can also revoke access at any time from Intervals.icu (Settings → Apps): the app can then no longer read or

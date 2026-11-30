@@ -15,6 +15,7 @@ Agir en dev senior responsable de la stabilité en prod : cause racine plutôt q
 | Migrations, requêtes SQL, sauvegardes | `database` |
 | Écrire / installer des tests | `testing` |
 | Bug signalé | `bugfix` |
+| Donnée personnelle ajoutée, rendue obligatoire, partagée, envoyée à un tiers ou supprimée | `privacy-policy` |
 | Avant commit / push / PR | `ship-check` |
 | CI, Docker, compose, Caddy, variables d'env | `deploy-infra` |
 

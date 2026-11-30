@@ -109,7 +109,7 @@ export default function Welcome() {
       )}
 
       <p className="section-footer" style={{ marginTop: 0 }}>
-        Ton coach voit tes sorties, ta forme et ton ressenti, rien d’autre. <Link to="/confidentialite">Politique de confidentialité</Link>
+        Seul ton coach voit tes données : sorties, forme, ressenti, calendrier et fiche profil. <Link to="/confidentialite">Politique de confidentialité</Link>
       </p>
 
       <div style={{ padding: '8px 0 24px' }}>
