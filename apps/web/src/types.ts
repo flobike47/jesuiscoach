@@ -10,6 +10,10 @@ export interface Me {
   name: string;
   athleteId: string;
   demo: boolean;
+  /** Version courante des conditions d'utilisation (absente sur un ancien BFF). */
+  termsVersion?: string;
+  /** Conditions acceptées dans leur version courante (absent sur un ancien BFF : personne n'est bloqué). */
+  termsAccepted?: boolean;
   /** Parcours d'accueil du profil terminé ou reporté (toujours true pour un coach). */
   profileOnboarded: boolean;
 }

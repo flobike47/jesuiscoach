@@ -1,6 +1,7 @@
 import { db, type Db } from './index.js';
 import { CARE_LIMITS, defaultDays, DEFAULT_EQUIPMENT, type AvailabilityException, type AvailabilityInput, type CareState, type Equipment, type ExceptionInput, type Injury, type InjuryInput, type Place, type Slot } from '../lib/care.js';
 import type { Sport } from '../lib/sport.js';
+import { Conflict } from '../validation.js';
 
 /**
  * Requêtes de la fiche « soin » (semaine type, matériel, exceptions,
@@ -23,6 +24,17 @@ export interface CareStore {
 export type Actor = 'athlete' | 'coach';
 
 type Tx = Pick<Db, 'query' | 'exec'>;
+
+/**
+ * Verrouille l'accord santé de l'athlète pour la durée de la transaction
+ * (`for share`) : un retrait simultané (sharingRepo.setHealthConsent, qui
+ * efface les blessures) attend, ou passe avant et l'écriture est refusée.
+ * Sans ce verrou, une blessure pourrait survivre au retrait de l'accord.
+ */
+async function lockHealthConsent(tx: Tx, userId: string): Promise<void> {
+  const { rows } = await tx.query('select 1 from data_sharing where user_id = $1 and health_consent_at is not null for share', [userId]);
+  if (rows.length === 0) throw new Conflict("Pas d'accord pour enregistrer des données de santé");
+}
 
 const EXC_COLS = `id, to_char(from_day, 'YYYY-MM-DD') as from_day, to_char(to_day, 'YYYY-MM-DD') as to_day, note`;
 const INJ_COLS = `id, title, to_char(started_on, 'YYYY-MM-DD') as started_on, to_char(expected_end, 'YYYY-MM-DD') as expected_end,
@@ -182,6 +194,7 @@ export function dbCareStore(userId: string): CareStore {
 
     async addInjury(input, by) {
       return d.transaction(async (tx) => {
+        await lockHealthConsent(tx, userId);
         const { rows } = await tx.query<InjuryDbRow>(
           `insert into injuries (user_id, title, started_on, expected_end, ended_on, avoid_sports, avoid_intensity, note)
            select $1, $2, $3, $4, $5, $6, $7, $8 where (select count(*) from injuries where user_id = $1) < $9
@@ -196,6 +209,7 @@ export function dbCareStore(userId: string): CareStore {
 
     async updateInjury(id, input, by) {
       return d.transaction(async (tx) => {
+        await lockHealthConsent(tx, userId);
         const { rows } = await tx.query<InjuryDbRow>(
           `update injuries set title = $3, started_on = $4, expected_end = $5, ended_on = $6, avoid_sports = $7,
              avoid_intensity = $8, note = $9, updated_at = now()

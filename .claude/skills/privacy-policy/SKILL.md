@@ -1,9 +1,9 @@
 ---
 name: privacy-policy
-description: Tenir la politique de confidentialité de jesuiscoach (apps/web/src/pages/Privacy.tsx, FR + EN) alignée sur ce que l'app fait réellement. À utiliser dès qu'un changement ajoute, rend obligatoire, partage, conserve, envoie à un tiers ou supprime une donnée personnelle (nouvelle table ou colonne, nouveau champ de profil, nouveau fournisseur ou appareil, contenu des notifications, stockage local, durée de conservation, droits du coach, suppression de compte), ou quand l'utilisateur demande si la politique est à jour.
+description: Tenir la politique de confidentialité (apps/web/src/pages/Privacy.tsx) et les conditions d'utilisation (apps/web/src/pages/Terms.tsx) de jesuiscoach, FR + EN, alignées sur ce que l'app fait réellement. À utiliser dès qu'un changement ajoute, rend obligatoire, partage, conserve, envoie à un tiers ou supprime une donnée personnelle (nouvelle table ou colonne, nouveau champ de profil, nouveau fournisseur ou appareil, contenu des notifications, stockage local, durée de conservation, droits du coach, suppression de compte), ou quand l'utilisateur demande si la politique ou les CGU sont à jour.
 ---
 
-# Politique de confidentialité — garder le texte fidèle au code
+# Politique de confidentialité et CGU — garder les textes fidèles au code
 
 La page `/confidentialite` (`apps/web/src/pages/Privacy.tsx`) est publique et exigée par Intervals.icu pour valider l'app OAuth. Elle doit décrire **ce que le code fait**, ni plus ni moins. Un texte en retard sur le code, c'est une promesse fausse faite aux athlètes.
 
@@ -30,7 +30,7 @@ Pour chaque écart, noter : donnée, où elle est stockée, qui la voit, où ell
 
 ## 3. Bases légales (à garder cohérentes)
 - **Service demandé** (art. 6.1.b RGPD) : ce sans quoi l'app ne fonctionne pas : identité, données d'entraînement, calendrier, objectifs, ressenti, valeurs de profil obligatoires.
-- **Consentement explicite** (art. 9.2.a) : données de santé (blessures, partage de la courbe de poids), valeurs facultatives, appareils reliés, notifications. Doit rester **facultatif et retirable** ; si une donnée de santé devient obligatoire, le signaler à l'utilisateur avant de l'écrire dans la politique : ce n'est plus un consentement libre.
+- **Consentement explicite** (art. 9.2.a) : données de santé (blessures, partage de la courbe de poids), valeurs facultatives, appareils reliés, notifications. Doit rester **facultatif, retirable et séparé des CGU** (accepter les CGU ne vaut jamais consentement). Les blessures : accord `data_sharing.health_consent_at`, vérifié dans `careStore.ts` (lecture et écriture) et verrouillé en base (`careRepo.ts`) ; le retrait les efface. Une nouvelle donnée de santé suit le même modèle. Si une donnée de santé devient obligatoire, le signaler à l'utilisateur avant de l'écrire dans la politique : ce n'est plus un consentement libre.
 - **Intérêt légitime** : journaux techniques (sécurité).
 
 ## 4. Écrire
@@ -41,8 +41,13 @@ Pour chaque écart, noter : donnée, où elle est stockée, qui la voit, où ell
 - Ne rien promettre que le code ne garantit pas (ex. « effacé » seulement si une cascade ou un job l'efface vraiment). Si le code ne tient pas la promesse attendue, **signaler l'écart** à l'utilisateur plutôt que d'adoucir le texte.
 - Ne pas modifier `CONTACT`, `OWNER` ni `SITE` sans demande explicite.
 
-## 5. Vérifier
+## 5. Conditions d'utilisation (CGU)
+- Acceptées une fois par version (table `terms_acceptances`, écran `/accepter-conditions`, garde dans `AppLayout`), par les coachs comme par les athlètes.
+- **Toute modification du sens des CGU** change la version, des deux côtés, dans le même commit : `TERMS_VERSION` de `apps/bff/src/terms.ts` et de `apps/web/src/lib/terms.ts` (+ `TERMS_UPDATED_FR/EN`). Un test BFF vérifie qu'elles sont égales. Une coquille corrigée sans changer le sens ne change pas la version.
+- Les CGU couvrent l'usage (santé et sécurité, rôle du coach, service sans garantie) ; tout ce qui touche aux données renvoie à la politique.
+
+## 6. Vérifier
 - `npm run check`.
-- Ouvrir `/confidentialite` (`npm run dev`) : les deux langues s'affichent, les listes et le lien « English version ↓ » marchent.
+- Ouvrir `/confidentialite` et `/conditions` (`npm run dev`) : les deux langues s'affichent, les listes et le lien « English version ↓ » marchent.
 - Relire le diff FR/EN côte à côte : même nombre de puces, mêmes faits.
 - Commit à part : `docs: politique de confidentialité …`, corps listant les écarts corrigés.

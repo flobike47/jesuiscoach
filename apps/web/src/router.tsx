@@ -30,6 +30,13 @@ export const router = createBrowserRouter(
       errorElement: <RouteError fullPage />,
     },
     {
+      // Conditions d'utilisation (page publique, lisible avant de se connecter)
+      path: '/conditions',
+      lazy: page(() => import('@/pages/Terms')),
+      hydrateFallbackElement: <PageLoader />,
+      errorElement: <RouteError fullPage />,
+    },
+    {
       // Retour d'Intervals.icu (OAuth via le BFF) : #token_hash ou #error
       path: '/connexion/retour',
       lazy: page(() => import('@/pages/AuthReturn')),
@@ -71,6 +78,8 @@ export const router = createBrowserRouter(
             { path: 'seances', lazy: page(() => import('@/pages/Workouts')) },
             { path: 'reglages', lazy: page(() => import('@/pages/Settings')) },
             { path: 'bien-demarrer', lazy: page(() => import('@/pages/Welcome')) },
+            // Acceptation des conditions (garde dans AppLayout, coach et athlète)
+            { path: 'accepter-conditions', lazy: page(() => import('@/pages/AcceptTerms')) },
             // Fiche profil (A1 : identité, physiologie ; A2 : disponibilités, santé et matériel)
             { path: 'profil', lazy: page(() => import('@/pages/profile/Profile')) },
             // Parcours d'accueil du nouvel athlète (garde dans AppLayout)

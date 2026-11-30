@@ -5,22 +5,39 @@ import { randomToken } from '../lib/crypto.js';
 import { insertInvitation } from '../db/repo.js';
 import { appFitness, storeOf, withAppLoad } from '../activityStore.js';
 import { finishProfileOnboarding, isProfileOnboarded } from '../onboardingStore.js';
+import { hasAcceptedTerms, recordTermsAcceptance, TERMS_VERSION } from '../terms.js';
 import { fitnessPoints } from '../lib/fitness.js';
 import { matchPlan } from '../lib/plan.js';
 import { isoDay, summarize } from '../lib/summary.js';
 import { assertCanView, listCheckins, sourceFor, teamOf } from '../sources.js';
 import type { AthleteSummary } from '../types.js';
-import { ATHLETE_ID_RE, BadRequest, Forbidden, HttpError } from '../validation.js';
+import { ATHLETE_ID_RE, BadRequest, Conflict, Forbidden, HttpError } from '../validation.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 const daysAgo = (now: Date, n: number) => isoDay(new Date(now.getTime() - n * DAY));
 
 
 export async function registerTeamRoutes(app: FastifyInstance) {
-  /** Profil courant : rôle, nom, mode démo. */
+  /** Profil courant : rôle, nom, mode démo, conditions acceptées, parcours d'accueil. */
   app.get('/me', async (req) => {
     const me = requireUser(req);
-    return { role: me.role, name: me.name, athleteId: me.athleteId, demo: config.demoMode, profileOnboarded: await isProfileOnboarded(me) };
+    const [termsAccepted, profileOnboarded] = await Promise.all([hasAcceptedTerms(me), isProfileOnboarded(me)]);
+    return { role: me.role, name: me.name, athleteId: me.athleteId, demo: config.demoMode, termsVersion: TERMS_VERSION, termsAccepted, profileOnboarded };
+  });
+
+  /**
+   * Acceptation des conditions d'utilisation (coach et athlète). Le web envoie
+   * la version qu'il a affichée : une version périmée (app en cache après une
+   * mise à jour) est refusée, pour ne jamais enregistrer l'accord d'un texte
+   * que l'utilisateur n'a pas vu.
+   */
+  app.post<{ Body: unknown }>('/me/terms', async (req) => {
+    const me = requireUser(req);
+    const version = (req.body as { version?: unknown } | null)?.version;
+    if (typeof version !== 'string' || version.length === 0 || version.length > 20) throw new BadRequest('version attendue');
+    if (version !== TERMS_VERSION) throw new Conflict('Les conditions ont changé : recharge l’app pour lire la nouvelle version.');
+    await recordTermsAcceptance(me);
+    return { termsAccepted: true, termsVersion: TERMS_VERSION };
   });
 
   /** Parcours d'accueil du profil terminé ou reporté (« Plus tard ») : l'app ne le propose plus. */

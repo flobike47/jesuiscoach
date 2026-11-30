@@ -1,6 +1,7 @@
 import { config } from './config.js';
 import { findUserByAthlete } from './db/repo.js';
-import { setWeightShared, weightSharedSince } from './db/sharingRepo.js';
+import { demoCareState } from './demoCare.js';
+import { healthConsentSince, setHealthConsent, setWeightShared, weightSharedSince } from './db/sharingRepo.js';
 
 /**
  * Partage de la courbe du poids avec le coach : Postgres pour les vrais
@@ -32,4 +33,32 @@ export async function saveWeightSharing(me: { id: string; athleteId: string }, s
     return next;
   }
   return setWeightShared(me.id, shared);
+}
+
+/* ---------- Accord pour les données de santé (blessures et limitations) ---------- */
+
+/** Démo : toute l'équipe a donné son accord (les blessures fictives restent visibles). */
+const DEMO_CONSENT = '2026-01-05T08:00:00.000Z';
+const demoHealth = new Map<string, string | null>();
+
+/** Date de l'accord, ou null : sans accord, aucune blessure n'est enregistrée ni lue. */
+export async function healthConsent(athleteId: string): Promise<string | null> {
+  if (config.demoMode) return demoHealth.has(athleteId) ? (demoHealth.get(athleteId) ?? null) : DEMO_CONSENT;
+  const user = await findUserByAthlete(athleteId);
+  if (!user) return null;
+  return healthConsentSince(user.id);
+}
+
+/**
+ * Choix de l'athlète connecté (identité issue de la session) : le coach ne
+ * peut jamais consentir à sa place. Un retrait efface ses blessures.
+ */
+export async function saveHealthConsent(me: { id: string; athleteId: string }, consent: boolean): Promise<string | null> {
+  if (config.demoMode) {
+    const next = consent ? ((await healthConsent(me.athleteId)) ?? new Date().toISOString()) : null;
+    demoHealth.set(me.athleteId, next);
+    if (!consent) demoCareState(me.athleteId).injuries = [];
+    return next;
+  }
+  return setHealthConsent(me.id, consent);
 }

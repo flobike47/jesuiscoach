@@ -50,6 +50,8 @@ export interface CareView {
   exceptions: CareException[];
   equipment: CareEquipment;
   injuries: { current: CareInjury[]; past: CareInjury[] };
+  /** Date de l'accord de l'athlète pour ses données de santé ; null = blessures ni lues ni enregistrées. */
+  healthConsent: string | null;
   updatedBy: 'athlete' | 'coach';
   updatedAt: string | null;
 }
@@ -125,6 +127,8 @@ export const careApi = {
   deleteException: (athleteId: string, id: string) => del<{ ok: true }>(`/athletes/${enc(athleteId)}/care/exceptions/${enc(id)}`),
   addInjury: (athleteId: string, body: CareInjuryInput) => post<CareInjury>(`/athletes/${enc(athleteId)}/care/injuries`, body),
   updateInjury: (athleteId: string, id: string, body: CareInjuryInput) => put<CareInjury>(`/athletes/${enc(athleteId)}/care/injuries/${enc(id)}`, body),
+  /** Accord de l'utilisateur connecté (lui seul) ; le retrait efface ses blessures. */
+  setHealthConsent: (consent: boolean) => put<{ healthConsent: string | null }>('/me/health-consent', { consent }),
   deleteInjury: (athleteId: string, id: string) => del<{ ok: true }>(`/athletes/${enc(athleteId)}/care/injuries/${enc(id)}`),
   checkWorkout: (body: WorkoutCheckInput) => post<{ results: Array<{ id: string; warnings: CareWarning[] }> }>('/workouts/check', body),
   assignSuggest: (body: AssignSuggestInput) => post<AssignSuggestResult>('/assign/suggest', body),
