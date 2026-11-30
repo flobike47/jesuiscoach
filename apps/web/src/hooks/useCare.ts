@@ -53,6 +53,22 @@ export function useDeleteInjury(athleteId: string | undefined) {
   return useMutation({ mutationFn: (id: string) => careApi.deleteInjury(athleteId!, id), onSuccess: done });
 }
 
+/**
+ * Accord de l'athlète connecté pour ses données de santé. Le retrait efface
+ * ses blessures : fiche, calendrier (jours grisés) et avertissements à revoir.
+ */
+export function useHealthConsent(athleteId: string | undefined) {
+  const done = useInvalidateCare(athleteId);
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (consent: boolean) => careApi.setHealthConsent(consent),
+    onSuccess: () => {
+      done();
+      qc.invalidateQueries({ queryKey: ['workout-check'] });
+    },
+  });
+}
+
 /** Avertissements pour une séance, pour les athlètes choisis (aucun quota consommé). */
 export function useWorkoutCheck(input: WorkoutCheckInput | null) {
   return useQuery({

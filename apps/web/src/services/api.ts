@@ -122,6 +122,8 @@ export const api = {
   me: () => get<Me>('/me'),
   /** Parcours d'accueil du profil terminé ou reporté (« Plus tard »). */
   markProfileOnboarded: () => post<{ profileOnboarded: true }>('/me/profile-onboarding', {}),
+  /** Acceptation des conditions dans la version affichée (409 si elle est périmée). */
+  acceptTerms: (version: string) => post<{ termsAccepted: true; termsVersion: string }>('/me/terms', { version }),
   setup: (refresh = false) => get<SetupStatus>('/me/setup', refresh ? { refresh: 1 } : undefined),
   team: () => get<{ athletes: AthleteSummary[]; errors: Array<{ id: string; error: string }> }>('/team'),
   feed: () => get<{ items: FeedItem[] }>('/feed'),

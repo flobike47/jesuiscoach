@@ -30,3 +30,30 @@ export async function setWeightShared(userId: string, shared: boolean): Promise<
   );
   return toIso(rows[0]?.weight_shared_at);
 }
+
+/** Date depuis laquelle l'athlète autorise l'enregistrement de ses blessures ; null = pas d'accord. */
+export async function healthConsentSince(userId: string): Promise<string | null> {
+  const { rows } = await db().query<{ health_consent_at: unknown }>('select health_consent_at from data_sharing where user_id = $1', [userId]);
+  return toIso(rows[0]?.health_consent_at);
+}
+
+/**
+ * Donne ou retire l'accord pour les données de santé. Un accord déjà donné
+ * garde sa date. Un retrait efface aussi toutes les blessures de l'athlète,
+ * dans la même transaction : plus d'accord, plus de donnée.
+ */
+export async function setHealthConsent(userId: string, consent: boolean): Promise<string | null> {
+  return db().transaction(async (tx) => {
+    const { rows } = await tx.query<{ health_consent_at: unknown }>(
+      `insert into data_sharing (user_id, health_consent_at, updated_at)
+       values ($1, case when $2::boolean then now() else null end, now())
+       on conflict (user_id) do update
+         set health_consent_at = case when $2::boolean then coalesce(data_sharing.health_consent_at, now()) else null end,
+             updated_at = now()
+       returning health_consent_at`,
+      [userId, consent],
+    );
+    if (!consent) await tx.query('delete from injuries where user_id = $1', [userId]);
+    return toIso(rows[0]?.health_consent_at);
+  });
+}

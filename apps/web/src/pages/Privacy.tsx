@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { H2, LegalDivider, LegalPage, List, Mail, OWNER, P, SITE } from '@/components/common/Legal';
 
 /**
  * Politique de confidentialité (page publique, sans connexion), exigée par
@@ -9,17 +9,10 @@ import { Link } from 'react-router-dom';
 
 const UPDATED_FR = '30 novembre 2026';
 const UPDATED_EN = 'November 30, 2026';
-const CONTACT = 'flobordignon@hotmail.fr';
-const OWNER = 'Florian Bordignon';
-const SITE = 'https://jesuiscoach.fb-cloud.fr';
 
 export default function Privacy() {
   return (
-    <main style={{ maxWidth: 720, margin: '0 auto', padding: 'calc(env(safe-area-inset-top, 0px) + 32px) 20px calc(env(safe-area-inset-bottom, 0px) + 48px)', lineHeight: 1.55 }}>
-      <nav style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 24 }} className="footnote">
-        <Link to="/">← Je suis coach</Link>
-        <a href="#english" lang="en">English version ↓</a>
-      </nav>
+    <LegalPage>
 
       <article lang="fr">
         <h1 className="large-title">Politique de confidentialité</h1>
@@ -82,9 +75,12 @@ export default function Privacy() {
               données restent dans l'app et ne sont jamais envoyées à Intervals.icu.
             </>,
             <>
-              <strong>Données de santé</strong> : blessures et limitations (titre, dates, sports à éviter, note). Elles
-              sont saisies volontairement, visibles uniquement par toi et ton coach, jamais transmises à un tiers ni à
-              Intervals.icu, et effacées avec ton compte.
+              <strong>Données de santé</strong> : blessures et limitations (titre, dates, sports à éviter, note). Elles ne
+              sont enregistrées, par toi ou ton coach, que si tu l'as autorisé (Profil → Santé) ; la date de ton accord est
+              gardée. Elles sont visibles uniquement par toi et ton coach, jamais transmises à un tiers ni à Intervals.icu.
+              Retirer ton accord les efface aussitôt. Celles saisies avant que cet accord existe (30 novembre 2026) sont
+              conservées mais ni affichées ni utilisées tant que tu ne l'as pas donné ; elles réapparaissent si tu le
+              donnes, et tu peux aussi demander leur effacement.
             </>,
             <>
               <strong>Compteur Wahoo</strong>, seulement si tu le relies : ton identifiant Wahoo et les jetons d'accès,
@@ -95,6 +91,10 @@ export default function Privacy() {
             <>
               <strong>Notifications</strong> : adresse d'abonnement fournie par ton navigateur (Apple, Google, Mozilla ou
               Microsoft) et type d'appareil, jusqu'à ce que tu les désactives.
+            </>,
+            <>
+              <strong>Conditions d'utilisation</strong> : version acceptée et date, conservées tant que ton compte existe,
+              comme preuve de ton accord.
             </>,
             <>
               <strong>Sessions</strong> : empreinte du jeton de session (jamais le jeton lui-même) et type d'appareil, 90
@@ -121,13 +121,14 @@ export default function Privacy() {
         <List
           items={[
             <>
-              <strong>le service de coaching que tu demandes</strong> en connectant ton compte Intervals.icu : identité,
+              <strong>le service de coaching que tu demandes</strong> en connectant ton compte Intervals.icu et en
+              acceptant les <Link to="/conditions">conditions d'utilisation</Link> : identité,
               données d'entraînement, calendrier, objectifs, ressenti et valeurs de profil demandées à la première connexion,
               sans lesquelles l'app ne peut pas fonctionner ;
             </>,
             <>
-              <strong>ton consentement explicite</strong> pour les données de santé (blessures et limitations), le partage
-              de l'évolution de ton poids, les valeurs de profil facultatives, le compteur Wahoo et les notifications : tu
+              <strong>ton consentement explicite</strong>, donné à part et jamais en acceptant les conditions, pour les
+              données de santé (blessures et limitations), le partage de l'évolution de ton poids, les valeurs de profil facultatives, le compteur Wahoo et les notifications : tu
               le retires à tout moment en effaçant la donnée, en désactivant l'option ou en supprimant ton compte ;
             </>,
             <>
@@ -179,7 +180,8 @@ export default function Privacy() {
           traitement, en écrivant à <Mail />. Réponse sous 30 jours. Tu peux aussi supprimer ton compte toi-même (Réglages →
           Supprimer mon compte) : cela efface ton compte, ton jeton, la copie de tes sorties, ton calendrier et tes
           objectifs dans l'app, tes ressentis, ta fiche profil (identité, physiologie, disponibilités, matériel, exceptions,
-          blessures), ta connexion Wahoo et tes abonnements aux notifications, et coupe l'accès de l'app à Intervals.icu.
+          blessures), ta connexion Wahoo, tes abonnements aux notifications, tes acceptations des conditions et tes
+          accords, et coupe l'accès de l'app à Intervals.icu.
           Ce qui a déjà été envoyé à Intervals.icu (séances, valeurs de profil) y reste selon ses propres règles. Les
           sauvegardes, conservées 14 jours, disparaissent ensuite d'elles-mêmes.
         </P>
@@ -193,7 +195,7 @@ export default function Privacy() {
         <P>Toute modification de cette politique est publiée sur cette page, avec sa date de mise à jour.</P>
       </article>
 
-      <hr style={{ border: 0, borderTop: '0.5px solid var(--separator)', margin: '48px 0' }} />
+      <LegalDivider />
 
       <article lang="en" id="english">
         <h1 className="title-2">Privacy policy</h1>
@@ -255,9 +257,12 @@ export default function Privacy() {
               the app and is never sent to Intervals.icu.
             </>,
             <>
-              <strong>Health data</strong>: injuries and limitations (title, dates, sports to avoid, note). They are
-              entered voluntarily, visible only to you and your coach, never passed on to a third party or to
-              Intervals.icu, and deleted with your account.
+              <strong>Health data</strong>: injuries and limitations (title, dates, sports to avoid, note). They are only
+              recorded, by you or your coach, if you allowed it (Profile → Health); the date of your consent is kept. They
+              are visible only to you and your coach, never passed on to a third party or to Intervals.icu. Withdrawing
+              your consent deletes them immediately. Those entered before this consent existed (November 30, 2026) are kept
+              but neither shown nor used until you give it; they reappear if you do, and you can also ask for their
+              deletion.
             </>,
             <>
               <strong>Wahoo computer</strong>, only if you connect it: your Wahoo user ID and access tokens, encrypted like
@@ -268,6 +273,10 @@ export default function Privacy() {
             <>
               <strong>Notifications</strong>: subscription endpoint provided by your browser (Apple, Google, Mozilla or
               Microsoft) and device type, until you turn them off.
+            </>,
+            <>
+              <strong>Terms of use</strong>: accepted version and date, kept as long as your account exists, as proof of
+              your agreement.
             </>,
             <>
               <strong>Sessions</strong>: a hash of the session token (never the token itself) and device type, 90 days
@@ -292,12 +301,14 @@ export default function Privacy() {
         <List
           items={[
             <>
-              <strong>the coaching service you request</strong> by connecting your Intervals.icu account: identity, training
+              <strong>the coaching service you request</strong> by connecting your Intervals.icu account and accepting the{' '}
+              <Link to="/conditions">terms of use</Link>: identity, training
               data, calendar, goals, check-ins and the profile values asked for at first sign-in, without which the app
               cannot work;
             </>,
             <>
-              <strong>your explicit consent</strong> for health data (injuries and limitations), sharing your weight history,
+              <strong>your explicit consent</strong>, given separately and never by accepting the terms, for health data
+              (injuries and limitations), sharing your weight history,
               optional profile values, the Wahoo computer and notifications: you withdraw it at any time by deleting the data,
               turning the option off or deleting your account;
             </>,
@@ -345,8 +356,8 @@ export default function Privacy() {
           You can request access to, correction, deletion or export of your data, and object to its processing, by writing
           to <Mail />. Answer within 30 days. You can also delete your account yourself (Settings → Delete my account):
           this removes your account, token, the copy of your rides, your calendar and goals in the app, check-ins, profile
-          sheet (identity, physiology, availability, equipment, exceptions, injuries), Wahoo connection and notification
-          subscriptions, and revokes the app's access to Intervals.icu. What was already sent to Intervals.icu (workouts,
+          sheet (identity, physiology, availability, equipment, exceptions, injuries), Wahoo connection, notification
+          subscriptions, terms acceptances and consents, and revokes the app's access to Intervals.icu. What was already sent to Intervals.icu (workouts,
           profile values) stays there under its own rules. Backups, kept 14 days, then expire on their own.
         </P>
         <P>
@@ -358,34 +369,6 @@ export default function Privacy() {
         <H2>Changes</H2>
         <P>Any change to this policy is published on this page with its update date.</P>
       </article>
-    </main>
+    </LegalPage>
   );
-}
-
-function H2({ children }: { children: ReactNode }) {
-  return (
-    <h2 className="headline" style={{ fontSize: 19, margin: '28px 0 8px', letterSpacing: '-0.01em' }}>
-      {children}
-    </h2>
-  );
-}
-
-function P({ children }: { children: ReactNode }) {
-  return <p style={{ margin: '0 0 12px', fontSize: 16 }}>{children}</p>;
-}
-
-function List({ items }: { items: ReactNode[] }) {
-  return (
-    <ul style={{ margin: '0 0 12px', paddingLeft: 20, fontSize: 16 }}>
-      {items.map((item, i) => (
-        <li key={i} style={{ marginBottom: 6 }}>
-          {item}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function Mail() {
-  return <a href={`mailto:${CONTACT}`}>{CONTACT}</a>;
 }

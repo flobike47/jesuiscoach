@@ -112,6 +112,10 @@ export default function Login() {
           <Link to="/confidentialite" style={{ display: 'inline-block', minHeight: 44, lineHeight: '44px' }}>
             Confidentialité
           </Link>
+          {' · '}
+          <Link to="/conditions" style={{ display: 'inline-block', minHeight: 44, lineHeight: '44px' }}>
+            Conditions
+          </Link>
         </p>
       </div>
     </div>

@@ -23,8 +23,8 @@ vi.mock('@/components/common/NavProgress', () => ({
 
 vi.mock('@/hooks/useCoach');
 
-function createMeResult(role: 'coach' | 'athlete', name: string, profileOnboarded = true): UseQueryResult<Me, Error> {
-  const me: Me = { role, name, athleteId: 'test-id', demo: true, profileOnboarded };
+function createMeResult(role: 'coach' | 'athlete', name: string, profileOnboarded = true, termsAccepted = true): UseQueryResult<Me, Error> {
+  const me: Me = { role, name, athleteId: 'test-id', demo: true, termsAccepted, profileOnboarded };
   return {
     data: me,
     isLoading: false,
@@ -187,6 +187,46 @@ describe('AppLayout', () => {
     );
     expect(screen.getByText('parcours vers /bien-demarrer')).toBeInTheDocument();
     expect(screen.queryByText('Bien démarrer')).not.toBeInTheDocument();
+  });
+
+  it('envoie vers les conditions avant tout (coach compris), puis là où il allait', () => {
+    vi.mocked(useCoachModule.useMe).mockReturnValue(createMeResult('coach', 'Coach Démo', true, false));
+    function Next() {
+      const { state } = useLocation();
+      return <div>conditions puis {(state as { next: string }).next}</div>;
+    }
+    render(
+      <QueryClientProvider client={createTestQueryClient()}>
+        <MemoryRouter initialEntries={['/equipe']}>
+          <Routes>
+            <Route element={<AppLayout />}>
+              <Route path="/equipe" element={<div>Équipe</div>} />
+              <Route path="/accepter-conditions" element={<Next />} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    expect(screen.getByText('conditions puis /equipe')).toBeInTheDocument();
+  });
+
+  it('nouvel athlète : les conditions passent avant le profil, sans onglets', () => {
+    vi.mocked(useCoachModule.useMe).mockReturnValue(createMeResult('athlete', 'Athlète Démo', false, false));
+    render(
+      <QueryClientProvider client={createTestQueryClient()}>
+        <MemoryRouter initialEntries={['/accepter-conditions']}>
+          <Routes>
+            <Route element={<AppLayout />}>
+              <Route path="/accepter-conditions" element={<div>Écran des conditions</div>} />
+              <Route path="/profil/bienvenue" element={<div>Parcours profil</div>} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    expect(screen.getByText('Écran des conditions')).toBeInTheDocument();
+    expect(screen.queryByText('Parcours profil')).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Navigation principale' })).not.toBeInTheDocument();
   });
 
   it("/me en échec : propose de réessayer au lieu d'un chargement sans fin", () => {

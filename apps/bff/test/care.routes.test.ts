@@ -5,7 +5,7 @@ import { dbCareStore } from '../src/db/careRepo.js';
 import { addDays } from '../src/lib/care.js';
 import { demoCareStore, demoCareState } from '../src/demoCare.js';
 import type { NewWorkoutEvent } from '../src/types.js';
-import { USER_A, USER_B, auth, resetDb, setupTestDb } from './helpers.js';
+import { USER_A, USER_B, auth, resetDb, rows, setupTestDb } from './helpers.js';
 
 vi.mock('ioredis', async () => {
   const { default: RedisMock } = await import('ioredis-mock');
@@ -48,6 +48,8 @@ beforeEach(async () => {
   writes.length = 0;
   await db.query('insert into coach_athletes (coach_id, athlete_id) values ($1, $2)', [USER_A, USER_B]);
   await db.query(`insert into users (id, intervals_athlete_id, name) values ($1, $2, 'Hors équipe')`, [C_USER, C_ATHLETE]);
+  // Blessures = données de santé : B et C ont donné leur accord (les cas sans accord sont testés à part).
+  await db.query('insert into data_sharing (user_id, health_consent_at) values ($1, now()), ($2, now())', [USER_B, C_USER]);
 });
 
 const call = (method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, token: 'token-a' | 'token-b' | null, payload?: unknown) =>
@@ -252,5 +254,71 @@ describe('fiche soin : mode démo (store en mémoire)', () => {
     const state = await store.read();
     expect(state.equipment).toMatchObject({ powerMeter: true, poolAccess: true });
     expect(state.updatedBy).toBe('coach');
+  });
+});
+
+describe('accord pour les données de santé', () => {
+  const consent = (token: 'token-a' | 'token-b' | null, payload: unknown) => call('PUT', '/api/me/health-consent', token, payload);
+  const withdrawB = () => db.query('update data_sharing set health_consent_at = null where user_id = $1', [USER_B]);
+
+  it('refuse sans session (401) et sans booléen (400)', async () => {
+    expect((await consent(null, { consent: true })).statusCode).toBe(401);
+    expect((await consent('token-b', { consent: 'oui' })).statusCode).toBe(400);
+    expect((await consent('token-b', {})).statusCode).toBe(400);
+  });
+
+  it("sans accord, ni l'athlète ni son coach ne peuvent enregistrer de blessure (409)", async () => {
+    await withdrawB();
+    const self = await call('POST', `${careUrl()}/injuries`, 'token-b', INJURY());
+    expect(self.statusCode).toBe(409);
+    expect(self.json().error).toMatch(/Autorise d’abord/);
+    const coach = await call('POST', `${careUrl()}/injuries`, 'token-a', INJURY());
+    expect(coach.statusCode).toBe(409);
+    expect(coach.json().error).toMatch(/Athlète B n’a pas autorisé/);
+    expect(await rows('injuries')).toEqual([]);
+  });
+
+  it('sans accord, les blessures déjà en base ne sont ni lues ni utilisées pour les avertissements', async () => {
+    await call('POST', `${careUrl()}/injuries`, 'token-b', INJURY());
+    await withdrawB();
+    const care = (await call('GET', careUrl(), 'token-a')).json();
+    expect(care.healthConsent).toBeNull();
+    expect(care.injuries).toEqual({ current: [], past: [] });
+    const check = await call('POST', '/api/workouts/check', 'token-a', { athleteIds: [ATHLETE_B], date: T, sport: 'Run', durationSec: null, usesPower: false, highIntensity: false });
+    expect(check.json().results[0].warnings).toEqual([]);
+  });
+
+  it("l'athlète donne son accord ; la date d'origine est gardée", async () => {
+    await withdrawB();
+    const first = await consent('token-b', { consent: true });
+    expect(first.statusCode).toBe(200);
+    const since = first.json().healthConsent;
+    expect(typeof since).toBe('string');
+    expect((await consent('token-b', { consent: true })).json().healthConsent).toBe(since);
+    expect((await call('GET', careUrl(), 'token-a')).json().healthConsent).toBe(since);
+    expect((await call('POST', `${careUrl()}/injuries`, 'token-a', INJURY())).statusCode).toBe(201);
+  });
+
+  it("le coach ne peut pas donner l'accord à la place de l'athlète", async () => {
+    await withdrawB();
+    expect((await consent('token-a', { consent: true })).statusCode).toBe(200); // son propre accord, pas celui de B
+    expect((await call('GET', careUrl(), 'token-a')).json().healthConsent).toBeNull();
+    expect((await call('POST', `${careUrl()}/injuries`, 'token-a', INJURY())).statusCode).toBe(409);
+  });
+
+  it("le retrait efface les blessures de l'athlète, et seulement les siennes", async () => {
+    await call('POST', `${careUrl()}/injuries`, 'token-b', INJURY());
+    await dbCareStore(C_USER).addInjury({ title: 'Autre', startedOn: '2026-11-20', expectedEnd: null, endedOn: null, avoidSports: ['Run'], avoidIntensity: false, note: null }, 'athlete');
+    const res = await consent('token-b', { consent: false });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().healthConsent).toBeNull();
+    expect((await rows<{ user_id: string }>('injuries')).map((r) => r.user_id)).toEqual([C_USER]);
+  });
+
+  it('la base refuse une blessure sans accord, même sans passer par les routes', async () => {
+    await withdrawB();
+    await expect(
+      dbCareStore(USER_B).addInjury({ title: 'x', startedOn: T, expectedEnd: null, endedOn: null, avoidSports: [], avoidIntensity: false, note: null }, 'athlete'),
+    ).rejects.toThrow(/accord/);
   });
 });

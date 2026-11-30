@@ -7,6 +7,7 @@ import { IosInstallHint } from '@/components/common/IosInstallHint';
 import { UpdateBanner } from '@/components/common/UpdateBanner';
 import { NavProgress } from '@/components/common/NavProgress';
 import { needsProfileOnboarding, PROFILE_ONBOARDING_PATH } from '@/lib/onboarding';
+import { isWelcomeFlow, needsTermsAcceptance, TERMS_ACCEPT_PATH } from '@/lib/terms';
 
 type Tab = { to: string; label: string; icon: LucideIcon; end?: boolean };
 
@@ -49,11 +50,16 @@ export default function AppLayout() {
       </main>
     );
   }
-  if (needsProfileOnboarding(me.data, location.pathname)) {
+  // Conditions d'utilisation d'abord (coach et athlète), puis la fiche profil
+  // du nouvel athlète, puis là où il allait : chaque écran renvoie à `next`.
+  if (needsTermsAcceptance(me.data, location.pathname)) {
+    return <Navigate to={TERMS_ACCEPT_PATH} replace state={{ next: location.pathname + location.search }} />;
+  }
+  if (location.pathname !== TERMS_ACCEPT_PATH && needsProfileOnboarding(me.data, location.pathname)) {
     return <Navigate to={PROFILE_ONBOARDING_PATH} replace state={{ next: location.pathname + location.search }} />;
   }
-  // Pendant le parcours d'accueil, pas d'onglets : ils y ramèneraient.
-  const onboarding = location.pathname === PROFILE_ONBOARDING_PATH;
+  // Pendant les écrans d'accueil, pas d'onglets : ils y ramèneraient.
+  const onboarding = isWelcomeFlow(location.pathname);
   return (
     <>
       <NavProgress />

@@ -3,7 +3,7 @@ import dayjs from 'dayjs';
 import { Cell, Page, Placeholder, Section, Sheet } from '@/components/ios';
 import { Spinner } from '@/components/common/PageLoader';
 import { useProfileTarget } from '@/hooks/useProfileTarget';
-import { useCare, useDeleteInjury, useSaveEquipment, useSaveInjury } from '@/hooks/useCare';
+import { useCare, useDeleteInjury, useHealthConsent, useSaveEquipment, useSaveInjury } from '@/hooks/useCare';
 import { equipmentSummary, formatDayShort } from '@/lib/availability';
 import { SPORT_LABELS, type Sport } from '@/lib/workout';
 import type { CareEquipment, CareInjury, CareInjuryInput, CareView } from '@/services/careApi';
@@ -19,7 +19,7 @@ const EQUIPMENT: Array<{ key: keyof CareEquipment; label: string }> = [
 
 /** Page « Santé et matériel » : blessures en cours, historique, matériel. */
 export default function HealthPage() {
-  const { athleteId, base } = useProfileTarget();
+  const { athleteId, base, self } = useProfileTarget();
   const care = useCare(athleteId);
   return (
     <Page title="Santé et matériel" back={{ to: base, label: 'Profil' }}>
@@ -29,7 +29,7 @@ export default function HealthPage() {
         </div>
       )}
       {care.error && <Placeholder title="Fiche indisponible">{care.error.message}</Placeholder>}
-      {care.data && athleteId && <HealthContent athleteId={athleteId} data={care.data} />}
+      {care.data && athleteId && <HealthContent athleteId={athleteId} data={care.data} self={self} />}
     </Page>
   );
 }
@@ -49,13 +49,17 @@ export function EquipmentRow({ athleteId, base }: RowProps) {
 export function HealthRow({ athleteId, base }: RowProps) {
   const care = useCare(athleteId);
   const current = care.data?.injuries.current.length ?? 0;
-  const subtitle = care.data ? (
-    current ? <span style={{ color: 'var(--orange)' }}>{current} limitation{current > 1 ? 's' : ''} en cours</span> : 'Rien à signaler'
-  ) : undefined;
+  const subtitle = !care.data ? undefined : care.data.healthConsent == null ? (
+    'Non autorisé'
+  ) : current ? (
+    <span style={{ color: 'var(--orange)' }}>{current} limitation{current > 1 ? 's' : ''} en cours</span>
+  ) : (
+    'Rien à signaler'
+  );
   return <Cell title="Santé" subtitle={subtitle} to={`${base}/sante`} chevron />;
 }
 
-function HealthContent({ athleteId, data }: { athleteId: string; data: CareView }) {
+function HealthContent({ athleteId, data, self }: { athleteId: string; data: CareView; self: boolean }) {
   const [editing, setEditing] = useState<CareInjury | 'new' | null>(null);
   const saveEquipment = useSaveEquipment(athleteId);
   const [equipmentError, setEquipmentError] = useState<string | null>(null);
@@ -69,17 +73,23 @@ function HealthContent({ athleteId, data }: { athleteId: string; data: CareView 
     }
   };
 
+  const consented = data.healthConsent != null;
+
   return (
     <>
-      <Section header="En cours">
-        {data.injuries.current.length === 0 && <Cell title="Rien à signaler" subtitle="Aucune blessure ni limitation en cours." />}
-        {data.injuries.current.map((i) => (
-          <Cell key={i.id} title={i.title} subtitle={<InjurySummary injury={i} />} onClick={() => setEditing(i)} chevron />
-        ))}
-        <Cell onClick={() => setEditing('new')} title={<span style={{ color: 'var(--tint)' }}>Signaler une blessure ou une limitation</span>} />
-      </Section>
+      {!consented && <ConsentRequest self={self} />}
 
-      {data.injuries.past.length > 0 && (
+      {consented && (
+        <Section header="En cours">
+          {data.injuries.current.length === 0 && <Cell title="Rien à signaler" subtitle="Aucune blessure ni limitation en cours." />}
+          {data.injuries.current.map((i) => (
+            <Cell key={i.id} title={i.title} subtitle={<InjurySummary injury={i} />} onClick={() => setEditing(i)} chevron />
+          ))}
+          <Cell onClick={() => setEditing('new')} title={<span style={{ color: 'var(--tint)' }}>Signaler une blessure ou une limitation</span>} />
+        </Section>
+      )}
+
+      {consented && data.injuries.past.length > 0 && (
         <Section header="Historique">
           {data.injuries.past.map((i) => (
             <Cell key={i.id} title={i.title} subtitle={<InjurySummary injury={i} />} onClick={() => setEditing(i)} chevron />
@@ -106,6 +116,8 @@ function HealthContent({ athleteId, data }: { athleteId: string; data: CareView 
         Données de santé : visibles uniquement par toi et ton coach, jamais envoyées à Intervals.icu.
       </p>
 
+      {consented && self && <ConsentWithdraw since={data.healthConsent!} />}
+
       {editing && (
         <InjurySheet
           key={editing === 'new' ? 'new' : editing.id}
@@ -115,6 +127,62 @@ function HealthContent({ athleteId, data }: { athleteId: string; data: CareView 
         />
       )}
     </>
+  );
+}
+
+/**
+ * Pas d'accord : l'athlète peut le donner (consentement explicite, à part des
+ * conditions) ; le coach voit seulement que ce n'est pas autorisé.
+ */
+function ConsentRequest({ self }: { self: boolean }) {
+  const { athleteId } = useProfileTarget();
+  const consent = useHealthConsent(athleteId);
+  if (!self) {
+    return (
+      <Section header="Blessures et limitations" footer="Seul l’athlète peut l’autoriser, depuis son profil (Santé).">
+        <Cell title="Non autorisé" subtitle="Cet athlète n’a pas autorisé l’enregistrement de ses blessures et limitations." />
+      </Section>
+    );
+  }
+  return (
+    <Section
+      header="Blessures et limitations"
+      footer="Facultatif. Tu peux retirer ton accord quand tu veux : tes blessures enregistrées sont alors effacées."
+    >
+      <Cell
+        title="Enregistrer tes blessures ?"
+        subtitle="Ce sont des données de santé. Avec ton accord, toi et ton coach pouvez noter tes blessures et limitations : ton coach est prévenu s’il prévoit une séance à éviter."
+      />
+      <Cell
+        onClick={consent.isPending ? undefined : () => consent.mutate(true)}
+        title={<span style={{ color: 'var(--tint)' }}>{consent.isPending ? 'Enregistrement…' : 'Oui, j’accepte'}</span>}
+      />
+      {consent.error && (
+        <p role="alert" className="footnote" style={{ color: 'var(--red)', margin: '8px 16px' }}>
+          {consent.error.message}
+        </p>
+      )}
+    </Section>
+  );
+}
+
+/** Retrait de l'accord : efface toutes les blessures, donc une confirmation. */
+function ConsentWithdraw({ since }: { since: string }) {
+  const { athleteId } = useProfileTarget();
+  const consent = useHealthConsent(athleteId);
+  const [confirm, setConfirm] = useState(false);
+  return (
+    <Section footer={`Accord donné le ${dayjs(since).format('D MMMM YYYY')}. Le retirer efface toutes tes blessures et limitations.`}>
+      <Cell
+        onClick={consent.isPending ? undefined : () => (confirm ? consent.mutate(false) : setConfirm(true))}
+        title={<span style={{ color: 'var(--red)' }}>{consent.isPending ? 'Retrait…' : confirm ? 'Confirmer : retirer et tout effacer' : 'Retirer mon accord'}</span>}
+      />
+      {consent.error && (
+        <p role="alert" className="footnote" style={{ color: 'var(--red)', margin: '8px 16px' }}>
+          {consent.error.message}
+        </p>
+      )}
+    </Section>
   );
 }
 

@@ -57,6 +57,19 @@ export async function markProfileOnboarded(userId: string): Promise<void> {
   await db().query('update users set profile_onboarded_at = coalesce(profile_onboarded_at, now()) where id = $1', [userId]);
 }
 
+/* ---------- Conditions d'utilisation (migration 017) ---------- */
+
+/** true si l'utilisateur a accepté cette version des conditions. */
+export async function termsAccepted(userId: string, version: string): Promise<boolean> {
+  const { rows } = await db().query('select 1 from terms_acceptances where user_id = $1 and version = $2', [userId, version]);
+  return rows.length > 0;
+}
+
+/** Enregistre l'acceptation, une seule fois par version : la première date est conservée. */
+export async function acceptTerms(userId: string, version: string): Promise<void> {
+  await db().query('insert into terms_acceptances (user_id, version) values ($1, $2) on conflict (user_id, version) do nothing', [userId, version]);
+}
+
 /* ---------- Jetons Intervals.icu (chiffrés) ---------- */
 
 export async function saveIntervalsToken(userId: string, tokenEnc: string, scope: string): Promise<void> {

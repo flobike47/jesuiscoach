@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Bell, Bike, Link2, ListChecks, LogOut, Moon, Repeat, Shield, Trash2, UserRound } from 'lucide-react';
+import { Bell, Bike, FileText, Link2, ListChecks, LogOut, Moon, Repeat, Shield, Trash2, UserRound } from 'lucide-react';
 import { inviteMessage } from '@/lib/onboarding';
-import { Cell, Page, Section, Segmented, Sheet } from '@/components/ios';
+import { Cell, Page, Section, Segmented } from '@/components/ios';
+import { DeleteAccountSheet } from '@/components/common/DeleteAccountSheet';
 import { useAuth } from '@/lib/auth';
 import { useMe } from '@/hooks/useCoach';
 import { usePushNotifications } from '@/hooks/usePushNotifications';
@@ -153,6 +154,7 @@ export default function Settings() {
 
       <Section>
         <Cell inset={52} leading={<Shield size={20} color="var(--label-2)" aria-hidden />} title="Politique de confidentialité" to="/confidentialite" />
+        <Cell inset={52} leading={<FileText size={20} color="var(--label-2)" aria-hidden />} title="Conditions d’utilisation" to="/conditions" />
       </Section>
 
       <Section>
@@ -166,48 +168,5 @@ export default function Settings() {
       )}
       <DeleteAccountSheet open={deleting} onClose={() => setDeleting(false)} isCoach={me.data?.role === 'coach'} />
     </Page>
-  );
-}
-
-/** Confirmation de la suppression : action destructive et définitive, donc une étape explicite. */
-function DeleteAccountSheet({ open, onClose, isCoach }: { open: boolean; onClose: () => void; isCoach: boolean }) {
-  const { deleteAccount } = useAuth();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const confirm = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      await deleteAccount();
-    } catch {
-      setError("La suppression n'a pas abouti. Réessaie dans un instant.");
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Sheet open={open} onClose={onClose} title="Supprimer mon compte">
-      <div style={{ padding: '8px 20px 24px', display: 'grid', gap: 16 }}>
-        <p style={{ margin: 0, fontSize: 17, lineHeight: 1.45 }}>
-          Ton compte, tes ressentis, tes appareils pour les notifications et ton lien avec {isCoach ? 'tes athlètes' : 'ton coach'} seront
-          effacés. L'accès de l'app à ton compte Intervals.icu sera coupé.
-        </p>
-        <p className="footnote secondary" style={{ margin: 0 }}>
-          {isCoach
-            ? "Tes athlètes gardent leur compte, mais tu ne recevras plus leurs sorties. Tes sorties, ta forme et ton calendrier restent dans Intervals.icu."
-            : "Tes sorties, ta forme et ton calendrier restent dans Intervals.icu. Ton coach ne verra plus rien dans l'app."}{' '}
-          Cette action est définitive.
-        </p>
-        {error && (
-          <p role="alert" className="footnote" style={{ margin: 0, color: 'var(--red)' }}>
-            {error}
-          </p>
-        )}
-        <button type="button" className="button filled block pressable" style={{ background: 'var(--red)' }} disabled={busy} onClick={confirm}>
-          {busy ? 'Suppression…' : 'Supprimer définitivement'}
-        </button>
-      </div>
-    </Sheet>
   );
 }

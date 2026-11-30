@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { requireUser, type AuthUser } from '../auth.js';
 import type { Actor, CareStore } from '../db/careRepo.js';
 import { careStoreFor } from '../careStore.js';
+import { saveHealthConsent } from '../sharingStore.js';
 import { CARE_LIMITS, checkWorkout, splitInjuries, validateAvailability, validateEquipment, validateException, validateInjury, validateWorkoutCheck, type Warning, type WorkoutCheck } from '../lib/care.js';
 import { isoDay } from '../lib/summary.js';
 import { assertCanView, teamOf } from '../sources.js';
@@ -19,12 +20,12 @@ import { ATHLETE_ID_RE, BadRequest, Conflict, Forbidden, NotFound, clampArray, v
 const actorOf = (me: AuthUser, athleteId: string): Actor => (me.athleteId === athleteId ? 'athlete' : 'coach');
 
 /** Accès à la fiche d'un athlète : utilisateur connecté, id valide, puis droit de voir (404 sinon). */
-async function careAccess(req: FastifyRequest, id: string): Promise<{ me: AuthUser; store: CareStore; by: Actor }> {
+async function careAccess(req: FastifyRequest, id: string): Promise<{ me: AuthUser; store: CareStore; by: Actor; healthConsent: string | null }> {
   const me = requireUser(req);
   if (!ATHLETE_ID_RE.test(id)) throw new BadRequest('id invalide');
   await assertCanView(me, id);
-  const { store } = await careStoreFor(id);
-  return { me, store, by: actorOf(me, id) };
+  const { store, healthConsent } = await careStoreFor(id);
+  return { me, store, by: actorOf(me, id), healthConsent };
 }
 
 /** Avertissements pour une séance envoyée à un athlète (aucun appel Intervals.icu). */
@@ -38,7 +39,7 @@ const ATHLETE = '/athletes/:id/care';
 export async function registerCareRoutes(app: FastifyInstance) {
   /** Fiche complète : semaine type, volume, exceptions, matériel, blessures (en cours / passées). */
   app.get<{ Params: { id: string } }>(ATHLETE, async (req) => {
-    const { store } = await careAccess(req, req.params.id);
+    const { store, healthConsent } = await careAccess(req, req.params.id);
     const state = await store.read();
     return {
       weeklyMinutes: state.weeklyMinutes,
@@ -46,6 +47,8 @@ export async function registerCareRoutes(app: FastifyInstance) {
       exceptions: state.exceptions,
       equipment: state.equipment,
       injuries: splitInjuries(state.injuries, isoDay(new Date())),
+      // Date de l'accord de l'athlète pour ses données de santé ; null = blessures ni lues ni enregistrées.
+      healthConsent,
       updatedBy: state.updatedBy,
       updatedAt: state.updatedAt,
     };
@@ -97,6 +100,20 @@ export async function registerCareRoutes(app: FastifyInstance) {
     const { store, by } = await careAccess(req, req.params.id);
     if (!(await store.deleteInjury(validateUuid(req.params.injuryId, 'injuryId'), by))) throw new NotFound('Blessure introuvable');
     return { ok: true };
+  });
+
+  /**
+   * Accord de l'athlète connecté pour l'enregistrement de ses blessures et
+   * limitations (donnée de santé). Lui seul décide : identité issue de la
+   * session. Le retrait efface ses blessures (même transaction).
+   */
+  app.put<{ Body: unknown }>('/me/health-consent', async (req) => {
+    const me = requireUser(req);
+    const consent = (req.body as { consent?: unknown } | null)?.consent;
+    if (typeof consent !== 'boolean') throw new BadRequest('consent attendu (true ou false)');
+    const since = await saveHealthConsent(me, consent);
+    req.log.info({ healthConsent: since != null }, 'accord santé modifié');
+    return { healthConsent: since };
   });
 
   /**
