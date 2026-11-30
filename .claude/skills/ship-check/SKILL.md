@@ -23,6 +23,7 @@ npm run check   # typecheck (tests inclus) + lint + tests + build, comme le CI
 - **Hygiène** : pas de `console.log`, code mort, `TODO` sans contexte, `any`, `as` injustifié, `eslint-disable`, fichier de debug, duplication d'un helper existant.
 - **Tests** : la nouvelle logique et chaque bug corrigé ont un test.
 - **Portée** : le diff ne contient que ce qui a été demandé.
+- **Confidentialité** : le diff stocke, rend obligatoire, partage ou envoie une donnée personnelle ? Alors la politique (`Privacy.tsx`) doit suivre : skill `privacy-policy`.
 
 ## 3. Vérification fonctionnelle
 Pour un changement visible : lancer l'app et exercer le parcours (cas nominal + un cas d'erreur). Pour une route : `curl` réel. Dire précisément ce qui a été vérifié et ce qui ne l'a pas été.
