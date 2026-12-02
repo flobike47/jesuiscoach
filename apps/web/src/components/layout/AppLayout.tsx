@@ -72,6 +72,10 @@ export default function AppLayout() {
       </main>
       {!onboarding && (
         <nav className="tab-bar" aria-label="Navigation principale">
+          {/* Nom de l'app en tête de la barre latérale (grand écran seulement, styles.css). */}
+          <span className="tab-bar-brand" aria-hidden>
+            jesuiscoach
+          </span>
           {tabs.map(({ to, label, icon: Icon, end }) => (
             <NavLink key={to} to={to} end={end} viewTransition onClick={() => setNavDirection('tab')} className={({ isActive }) => (isActive ? 'active' : undefined)}>
               <Icon size={24} strokeWidth={1.8} aria-hidden />

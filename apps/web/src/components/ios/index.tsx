@@ -7,6 +7,7 @@ import { setNavDirection } from '@/lib/navTransition';
 import { usePrefersReducedMotion } from '@/components/common/usePrefersReducedMotion';
 import { useMe } from '@/hooks/useCoach';
 import { formZone, gaugePosition } from '@/lib/form';
+import { useWide } from '@/lib/mediaQuery';
 import { signed } from '@/lib/format';
 import { METRIC_COLORS } from '@/theme';
 
@@ -26,6 +27,8 @@ interface PageProps {
   account?: boolean;
   /** Sous le grand titre (avatar, sous-titre…). */
   header?: ReactNode;
+  /** Grand écran : page élargie (1280 px) au lieu de la colonne de 720 px. */
+  wide?: boolean;
   children: ReactNode;
 }
 
@@ -33,7 +36,7 @@ interface PageProps {
  * Le grand titre défile avec le contenu ; quand il disparaît, le titre
  * compact apparaît dans la barre translucide (comme UINavigationBar).
  */
-export function Page({ title, back, actions, account, header, children }: PageProps) {
+export function Page({ title, back, actions, account, header, wide, children }: PageProps) {
   const titleRef = useRef<HTMLHeadingElement>(null);
   const [compact, setCompact] = useState(false);
   const me = useMe();
@@ -58,7 +61,7 @@ export function Page({ title, back, actions, account, header, children }: PagePr
   );
 
   return (
-    <div className="page">
+    <div className={wide ? 'page page--wide' : 'page'}>
       <div className={compact ? 'nav-bar compact' : 'nav-bar'} style={{ '--nav-title-opacity': compact ? 1 : 0 } as CSSProperties}>
         <div>
           {back && (
@@ -247,35 +250,79 @@ interface SheetProps {
   title: string;
   /** Action principale à droite de l'en-tête (« Envoyer »). */
   action?: ReactNode;
+  /** Dans la page (colonne de droite sur grand écran) : ni fond, ni geste, ni portail. */
+  inline?: boolean;
   children: ReactNode;
 }
 
 /**
  * Feuille modale qui monte du bas, avec poignée. Se ferme en la tirant vers
  * le bas (élan projeté, lib/sheetGesture.ts), par « Annuler », Échap ou le fond.
+ * Sur grand écran : dialogue centré (styles.css), sans geste, le focus y reste.
+ * `inline` : rendue dans la page (éditeur en colonne de droite).
  */
-export function Sheet({ open, onClose, title, action, children }: SheetProps) {
+export function Sheet({ open, onClose, title, action, inline, children }: SheetProps) {
   const [node, setNode] = useState<HTMLDivElement | null>(null);
   const reducedMotion = usePrefersReducedMotion();
-  useSheetDrag(node, { open, onDismiss: onClose, reducedMotion });
+  const wide = useWide();
+  // Le glisser vers le bas n'a de sens que pour une feuille en bas d'un écran tactile.
+  useSheetDrag(node, { open: open && !wide && !inline, onDismiss: onClose, reducedMotion });
+  // onClose change souvent (fonction fléchée du parent) : une ref évite de relancer
+  // l'effet à chaque rendu, ce qui volerait le focus du champ en cours de saisie.
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    if (!open || inline) return;
+    // Le focus entre dans la feuille et y reste (Tab boucle) ; il revient ensuite où il était.
+    const before = document.activeElement as HTMLElement | null;
+    node?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') return onCloseRef.current();
+      if (e.key !== 'Tab' || !node) return;
+      const items = [...node.querySelectorAll<HTMLElement>('button:not([disabled]), [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])')];
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
     document.addEventListener('keydown', onKey);
     const overflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = overflow;
+      before?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open, inline, node]);
 
   if (!open) return null;
+  if (inline) {
+    return (
+      <section className="sheet-inline" aria-label={title}>
+        <div className="sheet-header">
+          <button type="button" onClick={onClose} style={{ color: 'var(--tint)', justifySelf: 'start', minHeight: 44 }}>
+            Fermer
+          </button>
+          <span className="headline">{title}</span>
+          <div>{action}</div>
+        </div>
+        <div className="sheet-body">{children}</div>
+      </section>
+    );
+  }
   return createPortal(
     <>
       <div className="sheet-scrim" data-sheet-scrim onClick={onClose} />
-      <div ref={setNode} className="sheet" role="dialog" aria-modal="true" aria-label={title}>
+      <div ref={setNode} className="sheet" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}>
         <span className="sheet-grabber" aria-hidden />
         <div className="sheet-header">
           <button type="button" onClick={onClose} style={{ color: 'var(--tint)', justifySelf: 'start', minHeight: 44 }}>

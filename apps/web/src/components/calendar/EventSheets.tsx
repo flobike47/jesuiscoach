@@ -379,10 +379,25 @@ const NEW_CHOICES: readonly EntryChoice[] = ['Ride', 'Run', 'Swim', 'Strength', 
  * paliers ; renfo, mobilité, autre en durée + consignes), un débriefing, une
  * compétition (A/B/C), une note ou, pour le coach (`allowRest`), un repos prescrit.
  */
-export function NewEventSheet({ athleteId, weekStart, defaultDay, onClose, allowRest = false }: { athleteId: string; weekStart: dayjs.Dayjs; defaultDay: dayjs.Dayjs; onClose: () => void; allowRest?: boolean }) {
+export function NewEventSheet({
+  athleteId,
+  weekStart,
+  defaultDay,
+  onClose,
+  allowRest = false,
+  initialChoice = 'Ride',
+}: {
+  athleteId: string;
+  weekStart: dayjs.Dayjs;
+  defaultDay: dayjs.Dayjs;
+  onClose: () => void;
+  allowRest?: boolean;
+  /** Type présélectionné (menu du planning : « Ajouter un débriefing », « Ajouter une note »). */
+  initialChoice?: EntryChoice;
+}) {
   const { create } = useEventMutations();
   const series = useSeriesMutations();
-  const [choice, setChoice] = useState<EntryChoice>('Ride');
+  const [choice, setChoice] = useState<EntryChoice>(initialChoice);
   const [repeat, setRepeat] = useState<RepeatValue>(() => ({ on: false, weekdays: [weekdayOf(defaultDay.format('YYYY-MM-DD'))], weeks: 4 }));
   const [name, setName] = useState('');
   const [date, setDate] = useState(defaultDay.format('YYYY-MM-DD'));

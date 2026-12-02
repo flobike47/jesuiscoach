@@ -456,6 +456,8 @@ export interface TeamCalendarDay {
     activityId: string | null;
   }>;
   races: Array<{ id: string; name: string; priority: 'A' | 'B' | 'C' | null }>;
+  /** Débriefings et notes du jour (planning grand écran). */
+  others: Array<{ id: string; kind: 'meeting' | 'note'; name: string; startTime: string | null }>;
   activities: Array<{ id: string; name: string | null; moving_time: number | null; load: number | null }>;
 }
 
@@ -545,6 +547,10 @@ export async function teamCalendar(
             priority: (e.racePriority as 'A' | 'B' | 'C' | null) ?? null,
           }));
 
+          const others = dayEvents
+            .filter((e) => e.kind === 'meeting' || e.kind === 'note')
+            .map((e) => ({ id: String(e.id), kind: e.kind as 'meeting' | 'note', name: e.name ?? (e.kind === 'meeting' ? 'Débriefing' : 'Note'), startTime: typeof e.startTime === 'string' ? e.startTime : null }));
+
           const activitiesData = dayActivities.map((a) => ({
             id: String(a.id),
             name: a.name ?? null,
@@ -557,7 +563,7 @@ export async function teamCalendar(
           const restEvent = dayEvents.find((e) => e.kind === 'rest');
           const rest = restEvent ? { id: String(restEvent.id), name: restEvent.name ?? 'Repos', description: restEvent.description ?? null } : null;
 
-          return { date, availability, rest, workouts, races, activities: activitiesData };
+          return { date, availability, rest, workouts, races, others, activities: activitiesData };
         });
 
         // Calculer les charges

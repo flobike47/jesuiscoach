@@ -58,6 +58,7 @@ export function AthleteView({ id, back, title, account }: { id: string | undefin
     <>
       <PullIndicator pullPosition={pullPosition} isRefreshing={isRefreshing} />
       <Page
+      wide
       title={title ?? name}
       back={back}
       account={account}
@@ -83,138 +84,143 @@ export function AthleteView({ id, back, title, account }: { id: string | undefin
       {error && <Placeholder title="Fiche indisponible">{error.message}</Placeholder>}
 
       {data && (
-        <>
-          <div className="card">
-            <FormGauge form={data.summary.form} fitness={data.summary.fitness} fatigue={data.summary.fatigue} audience="coach" />
-          </div>
+        // Grand écran : deux colonnes (styles.css, .split) ; même ordre sur téléphone.
+        <div className="split">
+          <div>
+            <div className="card">
+              <FormGauge form={data.summary.form} fitness={data.summary.fitness} fatigue={data.summary.fatigue} audience="coach" />
+            </div>
 
-          <div className="chips" role="navigation" aria-label="Analyse">
-            <Link className="chip" to={`/athletes/${enc}/profil`}>
-              <UserRound size={16} color="var(--indigo)" aria-hidden />
-              Profil
-            </Link>
-            <Link className="chip" to={`/athletes/${enc}/puissance`}>
-              <Zap size={16} color="var(--blue)" aria-hidden />
-              Puissance
-            </Link>
-            <Link className="chip" to={`/athletes/${enc}/zones`}>
-              <BarChart3 size={16} color="var(--green)" aria-hidden />
-              Zones
-            </Link>
-            {coach && (
-              <Link className="chip" to={`/calendrier?athlete=${enc}`}>
-                <CalendarDays size={16} color="var(--orange)" aria-hidden />
-                Calendrier
+            <div className="chips" role="navigation" aria-label="Analyse">
+              <Link className="chip" to={`/athletes/${enc}/profil`}>
+                <UserRound size={16} color="var(--indigo)" aria-hidden />
+                Profil
               </Link>
-            )}
-          </div>
+              <Link className="chip" to={`/athletes/${enc}/puissance`}>
+                <Zap size={16} color="var(--blue)" aria-hidden />
+                Puissance
+              </Link>
+              <Link className="chip" to={`/athletes/${enc}/zones`}>
+                <BarChart3 size={16} color="var(--green)" aria-hidden />
+                Zones
+              </Link>
+              {coach && (
+                <Link className="chip" to={`/calendrier?athlete=${enc}`}>
+                  <CalendarDays size={16} color="var(--orange)" aria-hidden />
+                  Calendrier
+                </Link>
+              )}
+            </div>
 
-          {id && <WeekStrip athleteId={id} />}
+            {id && <WeekStrip athleteId={id} />}
 
-          {/* Coach : le mois de l'athlète tel qu'il le voit (retours testeurs). */}
-          {id && coach && <MonthCard athleteId={id} athleteName={name} />}
+            {/* Coach : le mois de l'athlète tel qu'il le voit (retours testeurs). */}
+            {id && coach && <MonthCard athleteId={id} athleteName={name} />}
 
-          {upcomingRace && (
-            <div className="card" style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-              <div style={{ width: 44, height: 44, borderRadius: 12, background: 'color-mix(in srgb, var(--orange) 18%, transparent)', display: 'grid', placeItems: 'center', flex: 'none' }}>
-                <Flag size={22} color="var(--orange)" aria-hidden />
-              </div>
-              <div style={{ flex: 1 }}>
-                <div style={{ fontWeight: 600 }}>{upcomingRace.name}{upcomingRace.racePriority ? ` · priorité ${upcomingRace.racePriority}` : ''}</div>
-                <div className="caption secondary" style={{ marginTop: 2 }}>
-                  {dayjs(upcomingRace.date).format('D MMMM')} · dans {Math.ceil(dayjs(upcomingRace.date).diff(dayjs(), 'week', true))} sem.
+            {upcomingRace && (
+              <div className="card" style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+                <div style={{ width: 44, height: 44, borderRadius: 12, background: 'color-mix(in srgb, var(--orange) 18%, transparent)', display: 'grid', placeItems: 'center', flex: 'none' }}>
+                  <Flag size={22} color="var(--orange)" aria-hidden />
                 </div>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontWeight: 600 }}>{upcomingRace.name}{upcomingRace.racePriority ? ` · priorité ${upcomingRace.racePriority}` : ''}</div>
+                  <div className="caption secondary" style={{ marginTop: 2 }}>
+                    {dayjs(upcomingRace.date).format('D MMMM')} · dans {Math.ceil(dayjs(upcomingRace.date).diff(dayjs(), 'week', true))} sem.
+                  </div>
+                </div>
+                <button type="button" className="button tinted pressable" style={{ minHeight: 36, padding: '0 14px', fontSize: 15 }} onClick={() => setRaceBlockSheetOpen(true)}>
+                  Préparer le bloc
+                </button>
               </div>
-              <button type="button" className="button tinted pressable" style={{ minHeight: 36, padding: '0 14px', fontSize: 15 }} onClick={() => setRaceBlockSheetOpen(true)}>
-                Préparer le bloc
-              </button>
-            </div>
-          )}
+            )}
 
-          <div className="card">
-            <div style={{ margin: '0 0 8px' }}>
-              <Segmented<Range>
-                label="Période"
-                value={range}
-                onChange={setRange}
-                options={[
-                  { value: '30', label: '30 jours' },
-                  { value: '90', label: '90 jours' },
-                ]}
-              />
+            <div className="card">
+              <div style={{ margin: '0 0 8px' }}>
+                <Segmented<Range>
+                  label="Période"
+                  value={range}
+                  onChange={setRange}
+                  options={[
+                    { value: '30', label: '30 jours' },
+                    { value: '90', label: '90 jours' },
+                  ]}
+                />
+              </div>
+              <FormChart series={data.series.slice(range === '30' ? -30 : 0)} />
+              <div className="caption secondary" style={{ display: 'flex', gap: 14, justifyContent: 'center', marginTop: 6 }}>
+                <Legend color={METRIC_COLORS.fitness} label="Fitness" />
+                <Legend color={METRIC_COLORS.fatigue} label="Fatigue" />
+                <Legend color={METRIC_COLORS.form} label="Forme" />
+              </div>
             </div>
-            <FormChart series={data.series.slice(range === '30' ? -30 : 0)} />
-            <div className="caption secondary" style={{ display: 'flex', gap: 14, justifyContent: 'center', marginTop: 6 }}>
-              <Legend color={METRIC_COLORS.fitness} label="Fitness" />
-              <Legend color={METRIC_COLORS.fatigue} label="Fatigue" />
-              <Legend color={METRIC_COLORS.form} label="Forme" />
-            </div>
+
+            {id && <AthleteSportsCard athleteId={id} />}
+
+            {id && <WeightCard athleteId={id} self={me?.athleteId === id} name={name} />}
           </div>
 
-          {id && <AthleteSportsCard athleteId={id} />}
+          <div>
+            {data.summary.alerts.length > 0 && (
+              <Section header="Points d'attention">
+                {data.summary.alerts.map((a) => {
+                  const Icon = a.code === 'ramp' ? TrendingUp : a.code === 'inactive' ? Clock : AlertTriangle;
+                  return (
+                    <Cell
+                      key={a.code}
+                      inset={52}
+                      leading={<Icon size={20} color={a.level === 'high' ? 'var(--red)' : 'var(--orange)'} aria-hidden />}
+                      title={a.text}
+                    />
+                  );
+                })}
+              </Section>
+            )}
 
-          {id && <WeightCard athleteId={id} self={me?.athleteId === id} name={name} />}
-
-          {data.summary.alerts.length > 0 && (
-            <Section header="Points d'attention">
-              {data.summary.alerts.map((a) => {
-                const Icon = a.code === 'ramp' ? TrendingUp : a.code === 'inactive' ? Clock : AlertTriangle;
-                return (
+            {data.checkins.length > 0 && (
+              <Section header="Ressenti">
+                {data.checkins.slice(0, 5).map((c) => (
                   <Cell
-                    key={a.code}
-                    inset={52}
-                    leading={<Icon size={20} color={a.level === 'high' ? 'var(--red)' : 'var(--orange)'} aria-hidden />}
-                    title={a.text}
+                    key={c.day}
+                    title={`${FEELING_LABELS[c.feeling - 1]}${c.rpe != null ? ` · effort ${c.rpe}/10` : ''}`}
+                    subtitle={c.note ?? undefined}
+                    detail={relativeDay(`${c.day}T12:00:00`)}
                   />
-                );
-              })}
-            </Section>
-          )}
+                ))}
+              </Section>
+            )}
 
-          {data.checkins.length > 0 && (
-            <Section header="Ressenti">
-              {data.checkins.slice(0, 5).map((c) => (
+            <Section
+              header={
+                <span style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span>Dernières sorties</span>
+                  {data.activities.length > 3 && (
+                    <button type="button" onClick={() => setAllRides((v) => !v)} style={{ color: 'var(--tint)', textTransform: 'none', fontSize: 15 }}>
+                      {allRides ? 'Réduire' : `Tout voir (${data.activities.length})`}
+                    </button>
+                  )}
+                </span>
+              }
+            >
+              {data.activities.length === 0 && <Cell title={<span className="secondary">Aucune sortie sur 30 jours</span>} />}
+              {(allRides ? data.activities : data.activities.slice(0, 3)).map((a) => (
                 <Cell
-                  key={c.day}
-                  title={`${FEELING_LABELS[c.feeling - 1]}${c.rpe != null ? ` · effort ${c.rpe}/10` : ''}`}
-                  subtitle={c.note ?? undefined}
-                  detail={relativeDay(`${c.day}T12:00:00`)}
+                  key={a.id}
+                  title={a.name ?? 'Sortie'}
+                  subtitle={
+                    <span className="tabular-nums">
+                      {relativeDay(a.start_date_local)} · {formatDuration(a.moving_time)} · {formatKm(a.distance)}
+                      {a.icu_weighted_avg_watts ? ` · ${a.icu_weighted_avg_watts} W` : ''}
+                    </span>
+                  }
+                  detail={formatLoad(a.icu_training_load) !== '–' ? <span aria-label={`Charge ${a.icu_training_load}`}>{formatLoad(a.icu_training_load)}</span> : undefined}
+                  to={`/athletes/${encodeURIComponent(id!)}/sorties/${encodeURIComponent(a.id)}`}
+                  chevron
                 />
               ))}
             </Section>
-          )}
-
-          <Section
-            header={
-              <span style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span>Dernières sorties</span>
-                {data.activities.length > 3 && (
-                  <button type="button" onClick={() => setAllRides((v) => !v)} style={{ color: 'var(--tint)', textTransform: 'none', fontSize: 15 }}>
-                    {allRides ? 'Réduire' : `Tout voir (${data.activities.length})`}
-                  </button>
-                )}
-              </span>
-            }
-          >
-            {data.activities.length === 0 && <Cell title={<span className="secondary">Aucune sortie sur 30 jours</span>} />}
-            {(allRides ? data.activities : data.activities.slice(0, 3)).map((a) => (
-              <Cell
-                key={a.id}
-                title={a.name ?? 'Sortie'}
-                subtitle={
-                  <span className="tabular-nums">
-                    {relativeDay(a.start_date_local)} · {formatDuration(a.moving_time)} · {formatKm(a.distance)}
-                    {a.icu_weighted_avg_watts ? ` · ${a.icu_weighted_avg_watts} W` : ''}
-                  </span>
-                }
-                detail={formatLoad(a.icu_training_load) !== '–' ? <span aria-label={`Charge ${a.icu_training_load}`}>{formatLoad(a.icu_training_load)}</span> : undefined}
-                to={`/athletes/${encodeURIComponent(id!)}/sorties/${encodeURIComponent(a.id)}`}
-                chevron
-              />
-            ))}
-          </Section>
-          <p className="section-footer">Le chiffre à droite est la charge de la sortie.</p>
-        </>
+            <p className="section-footer">Le chiffre à droite est la charge de la sortie.</p>
+          </div>
+        </div>
       )}
     </Page>
     {raceBlockSheetOpen && upcomingRace && id && (

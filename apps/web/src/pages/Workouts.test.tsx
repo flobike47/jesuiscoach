@@ -45,12 +45,15 @@ vi.mock('@/hooks/useTeamPlanning', () => ({
 }));
 // La feuille de création est testée à part : on ne regarde ici que ce qu'elle reçoit.
 vi.mock('@/components/workout/WorkoutComposer', () => ({
-  WorkoutComposer: ({ draft }: { draft: { name: string; assign?: boolean; athleteIds?: string[]; description: string } }) => (
-    <div role="dialog" aria-label={draft.name}>
+  WorkoutComposer: ({ draft, inline }: { draft: { name: string; assign?: boolean; athleteIds?: string[]; description: string }; inline?: boolean }) => (
+    <div role={inline ? 'region' : 'dialog'} aria-label={draft.name}>
       {draft.assign ? 'attribuer' : 'séance'} · {(draft.athleteIds ?? []).join(',')} · {draft.description}
     </div>
   ),
 }));
+// Grand écran ou téléphone, au choix du test.
+const screenSize = vi.hoisted(() => ({ wide: false }));
+vi.mock('@/lib/mediaQuery', async (orig) => ({ ...(await orig<typeof import('@/lib/mediaQuery')>()), useWide: () => screenSize.wide }));
 vi.mock('@/components/workout/FromActivitySheet', () => ({
   FromActivitySheet: ({ onPick }: { onPick: (d: { name: string; description: string }) => void }) => (
     <button type="button" onClick={() => onPick({ name: 'Seuil du mardi (reprise)', description: '- 12m 92%' })}>
@@ -111,5 +114,25 @@ describe('Workouts : onglet Récurrences (retours testeurs)', () => {
     );
     expect(screen.getByText('Créer un programme')).toBeInTheDocument();
     expect(screen.queryByLabelText('Rechercher une séance')).not.toBeInTheDocument();
+  });
+});
+
+describe('Workouts sur grand écran (maquette Y)', () => {
+  afterEach(() => {
+    cleanup();
+    screenSize.wide = false;
+  });
+
+  it('ouvre l’éditeur à droite de la bibliothèque, dans la page', () => {
+    screenSize.wide = true;
+    render(
+      <MemoryRouter>
+        <Workouts />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('Choisis une séance')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /En une ligne/ }));
+    expect(screen.getByRole('region', { name: 'Nouvelle séance' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

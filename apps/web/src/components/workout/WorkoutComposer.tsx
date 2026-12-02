@@ -35,7 +35,8 @@ type Step = 'workout' | 'assign';
  * 1. « Séance » : description rapide, structure, variantes
  * 2. « Attribuer » : date, athlètes, avertissements, envoi
  */
-export function WorkoutComposer({ draft, onClose }: { draft: Draft; onClose: () => void }) {
+/** `inline` : dans la page (colonne de droite sur grand écran) plutôt qu'en feuille. */
+export function WorkoutComposer({ draft, onClose, inline = false }: { draft: Draft; onClose: () => void; inline?: boolean }) {
   const team = useTeam();
   const assign = useSendWorkout();
   const save = useSaveWorkout();
@@ -233,6 +234,7 @@ export function WorkoutComposer({ draft, onClose }: { draft: Draft; onClose: () 
     return (
       <Sheet
         open
+        inline={inline}
         onClose={onClose}
         title="Attribuer"
         action={
@@ -315,6 +317,7 @@ export function WorkoutComposer({ draft, onClose }: { draft: Draft; onClose: () 
   return (
     <Sheet
       open
+      inline={inline}
       onClose={onClose}
       title="Nouvelle séance"
       action={
