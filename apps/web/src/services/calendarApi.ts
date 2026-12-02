@@ -1,5 +1,6 @@
 import { del, get, post, put } from '@/services/api';
-import type { PlannedEvent, Sport, Group, TeamCalendar } from '@/types';
+import type { PlannedEvent, Group, TeamCalendar } from '@/types';
+import type { SessionSport } from '@/lib/sessionType';
 
 /**
  * Calendrier stocké dans l'app (phase C) : séances, compétitions, notes,
@@ -7,8 +8,8 @@ import type { PlannedEvent, Sport, Group, TeamCalendar } from '@/types';
  * avec des champs en plus de ceux d'Intervals.icu (voir docs/plans/C-calendrier.md).
  */
 
-/** `rest` : repos prescrit par le coach (NOTE chez Intervals.icu). */
-export type EventKind = 'workout' | 'race' | 'note' | 'rest';
+/** `rest` : repos prescrit par le coach ; `meeting` : débriefing ou appel (tous deux en NOTE chez Intervals.icu). */
+export type EventKind = 'workout' | 'race' | 'note' | 'rest' | 'meeting';
 export type RacePriority = 'A' | 'B' | 'C';
 export type SyncStatus = 'pending' | 'synced' | 'error';
 
@@ -17,6 +18,12 @@ export interface AppEvent extends PlannedEvent {
   /** Identifiant de la ligne dans l'app (uuid). */
   appId?: string;
   kind?: EventKind;
+  /** Heure facultative (HH:MM). */
+  startTime?: string | null;
+  /** Durée saisie d'une séance libre (renfo, mobilité, autre), en secondes. */
+  durationSec?: number | null;
+  /** Effort ressenti visé, de 1 à 10. */
+  targetRpe?: number | null;
   racePriority?: RacePriority | null;
   raceDistanceM?: number | null;
   raceGoal?: string | null;
@@ -30,7 +37,10 @@ export interface EventInput {
   date: string;
   name: string;
   description?: string | null;
-  sport?: Sport | null;
+  sport?: SessionSport | null;
+  startTime?: string | null;
+  durationSec?: number | null;
+  targetRpe?: number | null;
   racePriority?: RacePriority | null;
   raceDistanceM?: number | null;
   raceGoal?: string | null;

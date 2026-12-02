@@ -63,3 +63,18 @@ describe('matchPlan : sport', () => {
     expect(matchPlan([run], [bike, jog]).activityOf.get(run)).toBe(jog);
   });
 });
+
+describe('matchPlan : renfo et mobilité', () => {
+  it('apparie une séance de renfo à une sortie WeightTraining, pas à une sortie vélo', () => {
+    const renfo: IntervalsEvent = { ...workout(1, '2026-11-20', 'Renfo'), type: 'Strength' };
+    const velo = ride('a1', '2026-11-20');
+    const muscu = ride('m1', '2026-11-20', { type: 'WeightTraining' });
+    const m = matchPlan([renfo], [velo, muscu]);
+    expect(m.activityOf.get(renfo)).toBe(muscu);
+  });
+
+  it('ne réalise pas une séance vélo avec une sortie de mobilité', () => {
+    const w = workout(1, '2026-11-20');
+    expect(matchPlan([w], [ride('y1', '2026-11-20', { type: 'Yoga' })]).activityOf.has(w)).toBe(false);
+  });
+});

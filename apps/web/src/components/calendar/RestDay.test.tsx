@@ -55,12 +55,12 @@ describe('RestCard', () => {
 describe('NewEventSheet : prescrire un repos', () => {
   it("ne propose pas le repos à l'athlète", () => {
     renderPage(<NewEventSheet athleteId="a1" weekStart={dayjs()} defaultDay={dayjs()} onClose={vi.fn()} />);
-    expect(screen.queryByRole('tab', { name: 'Repos' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: 'Repos' })).not.toBeInTheDocument();
   });
 
   it('crée un repos sans nom obligatoire, avec sa consigne', async () => {
     renderPage(<NewEventSheet athleteId="a1" weekStart={dayjs()} defaultDay={dayjs()} onClose={vi.fn()} allowRest />);
-    fireEvent.pointerDown(screen.getByRole('tab', { name: 'Repos' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Repos' }));
     fireEvent.change(screen.getByLabelText('Consigne du repos'), { target: { value: 'Étirements' } });
     fireEvent.click(screen.getByRole('button', { name: 'OK' }));
     await waitFor(() => expect(create).toHaveBeenCalled());

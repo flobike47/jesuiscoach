@@ -1,4 +1,5 @@
 import { isoDay } from './lib/summary.js';
+import { intervalsTypeOf } from './lib/sport.js';
 import type { CheckinRow } from './db/repo.js';
 import { downsampleStreams } from './lib/dashboards.js';
 import type {
@@ -309,8 +310,8 @@ export class DemoSource {
     const ev: IntervalsEvent = {
       id: `demo-ev-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
       category: e.category,
-      ...(e.sport ? { type: e.sport } : {}),
-      start_date_local: `${e.date}T00:00:00`,
+      ...(e.sport ? { type: intervalsTypeOf(e.sport) } : {}),
+      start_date_local: `${e.date}T${e.time ?? '00:00'}:00`,
       name: e.name,
       ...(e.description != null ? { description: e.description } : {}),
     };
@@ -319,10 +320,10 @@ export class DemoSource {
   }
   async updateEvent(id: string, eventId: string, patch: CalendarEventPatch): Promise<IntervalsEvent> {
     const ev = this.event(id, eventId);
-    if (patch.date) ev.start_date_local = `${patch.date}T00:00:00`;
+    if (patch.date) ev.start_date_local = `${patch.date}T${patch.time ?? '00:00'}:00`;
     if (patch.name != null) ev.name = patch.name;
     if (patch.description != null) ev.description = patch.description;
-    if (patch.sport) ev.type = patch.sport;
+    if (patch.sport) ev.type = intervalsTypeOf(patch.sport);
     if (patch.category) ev.category = patch.category;
     return ev;
   }

@@ -5,7 +5,7 @@ import { findUserByAthlete } from './db/repo.js';
 import { demoCalendarStore } from './demoCalendar.js';
 import { demoSource, sourceFor } from './sources.js';
 import { storeOf, withAppLoad } from './activityStore.js';
-import { CALENDAR_LIMITS, categoryOf, dayStatus, eventJson, importedFields, parisToday, reconcile, type CalendarRow, type CreatedBy, type EventInput, type EventPatch } from './lib/calendar.js';
+import { CALENDAR_LIMITS, categoryOf, dayStatus, hasSport, eventJson, importedFields, parisToday, reconcile, type CalendarRow, type CreatedBy, type EventInput, type EventPatch } from './lib/calendar.js';
 import { matchPlan } from './lib/plan.js';
 import { ftpOf, isoDay } from './lib/summary.js';
 import { availabilityOf } from './lib/care.js';
@@ -13,6 +13,7 @@ import { estimatedLoad, estimatedSeconds, parseWorkoutText, type WorkoutSport } 
 import { careStoreFor } from './careStore.js';
 import { removeEventFromDevices, syncEventToDevices } from './devices/service.js';
 import { ProviderError } from './providers/http.js';
+import { isEnduranceSport } from './lib/sport.js';
 import type { CalendarEventPatch, IntervalsActivity, IntervalsEvent } from './types.js';
 import { BadRequest, Conflict, HttpError, NotFound } from './validation.js';
 
@@ -63,6 +64,9 @@ function toNewRow(r: CalendarRow): NewCalendarRow {
     kind: r.kind,
     sport: r.sport,
     day: r.day,
+    startTime: r.startTime,
+    durationSec: r.durationSec,
+    targetRpe: r.targetRpe,
     name: r.name,
     description: r.description,
     racePriority: r.racePriority,
@@ -123,6 +127,9 @@ function newRowOf(input: EventInput, createdBy: CreatedBy): NewCalendarRow {
     kind: input.kind,
     sport: input.sport,
     day: input.date,
+    startTime: input.startTime,
+    durationSec: input.durationSec,
+    targetRpe: input.targetRpe,
     name: input.name,
     description: input.description,
     racePriority: input.racePriority,
@@ -137,10 +144,11 @@ function newRowOf(input: EventInput, createdBy: CreatedBy): NewCalendarRow {
 }
 
 /** Champs envoyés à Intervals.icu pour une ligne complète. */
-function fullEvent(row: Pick<CalendarRow, 'kind' | 'racePriority' | 'day' | 'name' | 'description' | 'sport'>) {
+function fullEvent(row: Pick<CalendarRow, 'kind' | 'racePriority' | 'day' | 'startTime' | 'name' | 'description' | 'sport'>) {
   return {
     category: categoryOf(row.kind, row.racePriority),
     date: row.day,
+    ...(row.startTime ? { time: row.startTime } : {}),
     name: row.name,
     ...(row.description ? { description: row.description } : {}),
     ...(row.sport ? { sport: row.sport } : {}),
@@ -184,6 +192,9 @@ function mergeRow(row: CalendarRow, patch: EventPatch): NewCalendarRow {
   const merged: NewCalendarRow = {
     ...toNewRow(row),
     day: patch.date ?? row.day,
+    startTime: patch.startTime !== undefined ? patch.startTime : row.startTime,
+    durationSec: patch.durationSec !== undefined ? patch.durationSec : row.durationSec,
+    targetRpe: patch.targetRpe !== undefined ? patch.targetRpe : row.targetRpe,
     name: patch.name ?? row.name,
     description: patch.description !== undefined ? patch.description : row.description,
     sport: patch.sport !== undefined ? patch.sport : row.sport,
@@ -191,9 +202,16 @@ function mergeRow(row: CalendarRow, patch: EventPatch): NewCalendarRow {
     raceDistanceM: patch.raceDistanceM !== undefined ? patch.raceDistanceM : row.raceDistanceM,
     raceGoal: patch.raceGoal !== undefined ? patch.raceGoal : row.raceGoal,
   };
-  if (row.kind === 'workout' && !merged.sport) throw new BadRequest('sport requis pour une séance');
+  // Une séance importée avant les types renfo / mobilité / autre peut être restée sans sport :
+  // on la laisse ainsi (pas de type inventé envoyé à Intervals.icu), mais on n'efface pas un sport existant.
+  if (row.kind === 'workout' && !merged.sport && row.sport) throw new BadRequest('sport requis pour une séance');
   if (row.kind === 'race' && !merged.racePriority) throw new BadRequest('priorité A, B ou C requise pour une compétition');
-  if (row.kind === 'note' || row.kind === 'rest') merged.sport = null;
+  if (!hasSport(row.kind)) merged.sport = null;
+  if (row.kind === 'rest') merged.startTime = null;
+  if (row.kind !== 'workout') {
+    merged.durationSec = null;
+    merged.targetRpe = null;
+  }
   return merged;
 }
 
@@ -215,7 +233,11 @@ async function updateEventRow(athleteId: string, ref: string, patch: EventPatch)
     return pushCreate(athleteId, store, saved);
   }
   const changes: CalendarEventPatch = {};
-  if (merged.day !== row.day) changes.date = merged.day;
+  // Intervals.icu porte la date et l'heure dans le même champ : l'une change, on envoie les deux.
+  if (merged.day !== row.day || merged.startTime !== row.startTime) {
+    changes.date = merged.day;
+    if (merged.startTime) changes.time = merged.startTime;
+  }
   if (merged.name !== row.name) changes.name = merged.name;
   if (merged.description !== row.description && merged.description != null) changes.description = merged.description;
   if (merged.sport && merged.sport !== row.sport) changes.sport = merged.sport;
@@ -414,14 +436,16 @@ export async function teamCalendar(
 
           const workouts = dayEvents.filter((e) => e.category === 'WORKOUT').map((e) => {
             const sport: WorkoutSport = e.type === 'Run' || e.type === 'Swim' ? e.type : 'Ride';
-            const { blocks } = parseWorkoutText(e.description ?? '');
+            // Consignes de renfo ou de mobilité : du texte libre, pas des paliers.
+            const { blocks } = isEnduranceSport(e.type) ? parseWorkoutText(e.description ?? '') : { blocks: [] };
             return {
               id: String(e.id),
               name: e.name ?? 'Séance prévue',
               description: e.description ?? null,
               sport: e.type ?? null,
               load: blocks.length ? estimatedLoad(blocks) : null,
-              seconds: blocks.length ? Math.round(estimatedSeconds(blocks, sport)) : null,
+              // Renfo, mobilité, autre : pas de paliers, la durée saisie fait foi.
+              seconds: blocks.length ? Math.round(estimatedSeconds(blocks, sport)) : typeof e.durationSec === 'number' ? e.durationSec : null,
               done: doneEventIds.includes(String(e.id)),
               activityId: activityByEvent[String(e.id)] ?? null,
             };
