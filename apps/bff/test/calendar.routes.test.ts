@@ -392,3 +392,32 @@ describe('calendrier : séances importées avant les nouveaux types', () => {
     expect((await call('PUT', `${eventsUrl()}/${ride.id}`, 'token-a', { sport: null })).statusCode).toBe(400);
   });
 });
+
+describe('envoi groupé : remplacer une séance (attribution intelligente)', () => {
+  const send = (replaces: Record<string, string>, date = addDays(2)) =>
+    call('POST', '/api/workouts', 'token-a', { athleteIds: [ATHLETE_B], date, name: 'Seuil 2×20', description: '- 20m 95%', sport: 'Ride', replaces });
+
+  it('supprime la séance remplacée une fois la nouvelle enregistrée', async () => {
+    const old = (await call('POST', eventsUrl(), 'token-a', { kind: 'workout', sport: 'Ride', date: addDays(2), name: 'Récup' })).json().event;
+    const res = await send({ [ATHLETE_B]: old.id });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().results[0]).toMatchObject({ ok: true, replaced: true });
+    expect((await rows('calendar_events')).map((r) => r.name)).toEqual(['Seuil 2×20']);
+    // Création avant suppression : jamais d'athlète sans séance si la création échoue.
+    expect(icu.calls.map((c) => c[0])).toEqual(['create', 'create', 'delete']);
+  });
+
+  it('ne supprime rien si la séance n’est pas ce jour-là, n’est pas une séance, ou n’existe pas chez cet athlète', async () => {
+    const otherDay = (await call('POST', eventsUrl(), 'token-a', { kind: 'workout', sport: 'Ride', date: addDays(3), name: 'Endu' })).json().event;
+    const race = (await call('POST', eventsUrl(), 'token-a', { kind: 'race', racePriority: 'C', date: addDays(2), name: 'Course' })).json().event;
+    expect((await send({ [ATHLETE_B]: otherDay.id })).json().results[0]).toMatchObject({ ok: true, replaced: false });
+    expect((await send({ [ATHLETE_B]: race.id })).json().results[0]).toMatchObject({ ok: true, replaced: false });
+    expect((await send({ [ATHLETE_B]: '99999' })).json().results[0]).toMatchObject({ ok: true, replaced: false });
+    expect((await rows('calendar_events')).map((r) => r.name).sort()).toEqual(['Course', 'Endu', 'Seuil 2×20', 'Seuil 2×20', 'Seuil 2×20']);
+    expect(icu.calls.some((c) => c[0] === 'delete')).toBe(false);
+  });
+
+  it('refuse un remplacement mal formé', async () => {
+    expect((await send({ [ATHLETE_B]: '../x' })).statusCode).toBe(400);
+  });
+});

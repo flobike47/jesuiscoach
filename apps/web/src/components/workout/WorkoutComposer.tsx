@@ -171,7 +171,7 @@ export function WorkoutComposer({ draft, onClose }: { draft: Draft; onClose: () 
   const [progress, setProgress] = useState<string | null>(null);
 
   /** Envoi par lots (un jour et une variante par lot), avec les vérifications serveur habituelles. */
-  const sendSmart = async (groups: Array<{ date: string; description: string; athleteIds: string[] }>, notify: boolean) => {
+  const sendSmart = async (groups: Array<{ date: string; description: string; athleteIds: string[]; replaces: Record<string, string> }>, notify: boolean) => {
     setMessage(null);
     const invalid = check();
     if (invalid) return setMessage({ ok: false, text: invalid });
@@ -193,8 +193,11 @@ export function WorkoutComposer({ draft, onClose }: { draft: Draft; onClose: () 
           description: g.description,
           force: [],
           notify,
+          ...(Object.keys(g.replaces).length ? { replaces: g.replaces } : {}),
         });
         done += sent.filter((r) => r.ok).length;
+        // Remplacement refusé (séance déjà faite, déplacée…) : les deux séances restent, on le dit.
+        for (const r of sent.filter((x) => x.ok && x.replaced === false)) errors.push(`${nameOf(r.id)} : séance d’origine conservée (déjà faite ou déplacée)`);
         for (const r of sent.filter((x) => !x.ok)) errors.push(`${nameOf(r.id)} : ${r.blocked ? 'blessure en cours' : (r.error ?? 'échec')}`);
       } catch (e) {
         errors.push((e as Error).message);

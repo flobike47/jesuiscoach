@@ -18,6 +18,8 @@ export interface GroupedForSending {
   date: string;
   description: string;
   athleteIds: string[];
+  /** Séance remplacée, par athlète (suggestion « Remplace « X » »). */
+  replaces: Record<string, string>;
   variant: 'courte' | 'standard' | 'longue';
 }
 
@@ -73,7 +75,7 @@ export function groupForSending(
   baseDescription: string,
   variantOf: (text: string, variant: 'courte' | 'standard' | 'longue') => string,
 ): GroupedForSending[] {
-  const groups = new Map<string, { date: string; description: string; athleteIds: string[]; variant: 'courte' | 'standard' | 'longue' }>();
+  const groups = new Map<string, GroupedForSending>();
 
   for (const suggestion of suggestions) {
     // Ignorer les suggestions sans date
@@ -92,10 +94,12 @@ export function groupForSending(
     const key = JSON.stringify({ date: suggestion.date, description });
 
     if (!groups.has(key)) {
-      groups.set(key, { date: suggestion.date, description, athleteIds: [], variant: suggestion.variant });
+      groups.set(key, { date: suggestion.date, description, athleteIds: [], replaces: {}, variant: suggestion.variant });
     }
 
-    groups.get(key)!.athleteIds.push(suggestion.athleteId);
+    const group = groups.get(key)!;
+    group.athleteIds.push(suggestion.athleteId);
+    if (suggestion.replaces) group.replaces[suggestion.athleteId] = suggestion.replaces.eventId;
   }
 
   return Array.from(groups.values());

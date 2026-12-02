@@ -286,6 +286,27 @@ export async function removeEvent(athleteId: string, ref: string): Promise<{ rem
   return { removed: true };
 }
 
+/**
+ * Remplacement proposé par l'attribution intelligente : supprime la séance
+ * `ref` seulement si c'est bien une séance prévue (kind workout) de cet
+ * athlète, ce jour-là, pas encore réalisée. Sinon rien n'est supprimé (la
+ * nouvelle séance s'ajoute à côté) et la réponse le dit.
+ */
+export async function replacePlannedWorkout(athleteId: string, ref: string, day: string): Promise<boolean> {
+  const store = await calendarStoreFor(athleteId);
+  const row = await store.find(ref);
+  if (!row || row.kind !== 'workout' || row.day !== day) return false;
+  const today = parisToday();
+  if (day < today) return false;
+  if (day === today) {
+    // Une séance du jour peut déjà être faite : on vérifie l'appariement avant d'y toucher.
+    const { doneEventIds } = await readCalendar(athleteId, day, day);
+    if (doneEventIds.includes(row.intervalsId ?? row.id)) return false;
+  }
+  const res = await removeEvent(athleteId, row.id);
+  return res.removed;
+}
+
 /** Renvoie vers Intervals.icu une ligne en erreur (ou jamais envoyée) : crée ou met à jour l'événement. */
 export async function resyncEvent(athleteId: string, ref: string): Promise<CalendarRow> {
   const row = await resyncEventRow(athleteId, ref);
@@ -451,7 +472,8 @@ export async function teamCalendar(
             };
           });
 
-          const races = dayEvents.filter((e) => e.category === 'RACE').map((e) => ({
+          // Catégories RACE_A, RACE_B, RACE_C (il n'existe pas de catégorie « RACE » seule).
+          const races = dayEvents.filter((e) => e.category?.startsWith('RACE_')).map((e) => ({
             id: String(e.id),
             name: e.name ?? 'Compétition',
             priority: (e.racePriority as 'A' | 'B' | 'C' | null) ?? null,
