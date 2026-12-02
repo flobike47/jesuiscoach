@@ -34,7 +34,7 @@ export default function Calendar() {
 
 /**
  * Semaine d'un athlète — séances prévues, compétitions, notes et sorties réalisées.
- * Sans `fixed`, le coach choisit l'athlète ; avec, c'est l'athlète lui-même (« Plan »).
+ * Sans `fixed`, le coach choisit l'athlète ; avec, c’est l’athlète lui-même (onglet « Calendrier »).
  */
 export function CalendarView({ fixed, account }: { fixed?: { id: string; title: string }; account?: boolean }) {
   const [searchParams, setSearchParams] = useSearchParams();
