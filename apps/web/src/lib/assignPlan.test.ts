@@ -116,6 +116,20 @@ Retour au calme
       expect(result[0].athleteIds).toEqual(['a1']);
     });
 
+    it('garde, par athlète, la séance à remplacer', () => {
+      const base = { name: 'x', date: '2026-11-30', variant: 'standard' as const, intensityScale: 1, reasons: [], alternatives: [], blocked: null };
+      const result = groupForSending(
+        [
+          { ...base, athleteId: 'a1', replaces: { eventId: 'ev-9', name: 'Récup' } },
+          { ...base, athleteId: 'a2', replaces: null },
+        ],
+        '- 20m 95%',
+        mockVariantOf,
+      );
+      expect(result).toHaveLength(1);
+      expect(result[0].replaces).toEqual({ a1: 'ev-9' });
+    });
+
     it('regroupe par (date, description)', () => {
       const baseDesc = '- 20m 95%';
       const suggestions: Suggestion[] = [
