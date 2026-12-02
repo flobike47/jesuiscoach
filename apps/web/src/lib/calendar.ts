@@ -1,8 +1,7 @@
 import dayjs from 'dayjs';
 import type { AppEvent, EventInput } from '@/services/calendarApi';
 import type { Activity } from '@/types';
-import { parseWorkout, workoutStats } from './workout';
-import { isEndurance, sessionSportOf } from './sessionType';
+import { parseWorkout, workoutStats, type Sport } from './workout';
 import type { DayStatus, GoalMetric, RacePriority } from '@/services/calendarApi';
 
 /** Helpers purs du calendrier (libellés, décompte, statuts). */
@@ -157,7 +156,12 @@ export function weekLoad(events: AppEvent[], activities: Activity[], from: strin
   // Charge prévue (séances WORKOUT seulement)
   for (const e of events) {
     if (e.category !== 'WORKOUT' || !inRange(e.start_date_local, from, to)) continue;
-    plannedLoad += plannedOf(e).load;
+    // Les séances peuvent avoir une description (structure), calculer leur charge
+    if (e.description) {
+      const steps = parseWorkout(e.description);
+      const stats = workoutStats(steps);
+      plannedLoad += stats.load;
+    }
   }
 
   const plannedCount = events.filter((e) => e.category === 'WORKOUT' && inRange(e.start_date_local, from, to)).length;
@@ -203,29 +207,13 @@ export function shiftWorkouts(events: AppEvent[], days: number): EventInput[] {
     .filter((e) => e.category === 'WORKOUT')
     .map((e) => {
       const newDate = dayjs(e.start_date_local.slice(0, 10)).add(days, 'day').format('YYYY-MM-DD');
-      return { kind: 'workout', date: newDate, ...workoutCopy(e) };
+      const sport = (e.type ?? 'Ride') as Sport;
+      return {
+        kind: 'workout',
+        date: newDate,
+        name: e.name ?? 'Séance',
+        sport,
+        description: e.description ?? '',
+      };
     });
-}
-
-/**
- * Durée et charge prévues d'une séance : calculées depuis la structure pour le
- * vélo, la course et la natation ; durée saisie (sans charge) pour une séance
- * libre — renfo, mobilité, autre —, dont les consignes ne sont pas des paliers.
- */
-export function plannedOf(e: Pick<AppEvent, 'type' | 'description' | 'durationSec'>): { seconds: number; load: number } {
-  if (!isEndurance(sessionSportOf(e.type))) return { seconds: e.durationSec ?? 0, load: 0 };
-  const stats = workoutStats(parseWorkout(e.description ?? ''));
-  return { seconds: stats.seconds, load: stats.load };
-}
-
-/** Champs d'une séance à recopier (duplication, copie de semaine) : type, heure, durée et effort compris. */
-export function workoutCopy(e: AppEvent): Omit<EventInput, 'kind' | 'date'> {
-  return {
-    name: e.name ?? 'Séance',
-    sport: sessionSportOf(e.type),
-    description: e.description ?? '',
-    startTime: e.startTime ?? null,
-    durationSec: e.durationSec ?? null,
-    targetRpe: e.targetRpe ?? null,
-  };
 }

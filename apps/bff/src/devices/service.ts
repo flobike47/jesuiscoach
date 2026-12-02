@@ -5,7 +5,7 @@ import { config } from '../config.js';
 import { redis } from '../cache.js';
 import { decrypt, encrypt, parseKey, pkcePair, randomToken } from '../lib/crypto.js';
 import { parisToday } from '../lib/calendar.js';
-import { isEnduranceSport, type SessionSport, type Sport } from '../lib/sport.js';
+import type { Sport } from '../lib/sport.js';
 import { dbProfileStore } from '../db/profileRepo.js';
 import * as activities from '../db/activityRepo.js';
 import type { ComputedRecord } from '../db/activityRepo.js';
@@ -235,9 +235,9 @@ export async function deviceStatus(userId: string | null): Promise<DeviceStatus[
 /** Champs d'une ligne du calendrier utiles à l'envoi. */
 export interface PushableEvent {
   id: string;
-  kind: 'workout' | 'race' | 'note' | 'rest' | 'meeting';
+  kind: 'workout' | 'race' | 'note' | 'rest';
   origin: 'app' | 'intervals';
-  sport: SessionSport | null;
+  sport: Sport | null;
   day: string;
   name: string;
   description: string | null;
@@ -263,10 +263,7 @@ export function pushWindow(now: Date): { from: string; to: string } {
  */
 export async function pushEvent(userId: string, ev: PushableEvent, now = new Date()): Promise<void> {
   if (!wahooConfigured() || config.demoMode) return;
-  if (ev.kind !== 'workout' || ev.origin !== 'app') return;
-  // Renfo, mobilité, autre : pas de séance structurée à envoyer à l'appareil.
-  const sport = ev.sport;
-  if (!isEnduranceSport(sport)) return;
+  if (ev.kind !== 'workout' || ev.origin !== 'app' || !ev.sport) return;
   const win = pushWindow(now);
   if (ev.day < win.from || ev.day > win.to) return;
   if (!(await devices.connectionOf(userId, PROVIDER))) return;
@@ -275,21 +272,21 @@ export async function pushEvent(userId: string, ev: PushableEvent, now = new Dat
   let planId = prev?.planId ?? null;
   let workoutId = prev?.workoutId ?? null;
   try {
-    if (sport === 'Swim') {
-      const hash = digest(['skip', sport, ev.name, ev.description, ev.day]);
+    if (ev.sport === 'Swim') {
+      const hash = digest(['skip', ev.sport, ev.name, ev.description, ev.day]);
       if (prev?.contentHash === hash && prev.status === 'skipped') return;
       await devices.savePush(userId, PROVIDER, ev.id, { planId, workoutId, contentHash: hash, status: 'skipped', error: 'natation non prise en charge' });
       return;
     }
     const built = buildWahooPlan({
-      sport: sport,
+      sport: ev.sport,
       name: ev.name,
       description: ev.description,
       text: ev.description ?? '',
-      thresholds: await thresholdsOf(userId, sport),
+      thresholds: await thresholdsOf(userId, ev.sport),
     });
     if (!built.ok) {
-      const hash = digest(['skip', sport, ev.name, ev.description, ev.day, built.reason]);
+      const hash = digest(['skip', ev.sport, ev.name, ev.description, ev.day, built.reason]);
       if (prev?.contentHash === hash && prev.status === 'skipped') return;
       await devices.savePush(userId, PROVIDER, ev.id, { planId, workoutId, contentHash: hash, status: 'skipped', error: built.reason });
       return;
@@ -317,7 +314,7 @@ export async function pushEvent(userId: string, ev: PushableEvent, now = new Dat
       workoutId = await api.createWorkout(token, {
         name: ev.name,
         workoutToken: ev.id,
-        workoutTypeId: WAHOO_WORKOUT_TYPE_ID[sport],
+        workoutTypeId: WAHOO_WORKOUT_TYPE_ID[ev.sport],
         starts,
         minutes: built.minutes,
         planId,

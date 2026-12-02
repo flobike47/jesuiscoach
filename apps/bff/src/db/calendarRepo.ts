@@ -1,6 +1,6 @@
 import { db } from './index.js';
 import type { CalendarRow, CreatedBy, EventKind, EventOrigin, GoalInput, GoalMetric, GoalRow, RacePriority, SyncStatus } from '../lib/calendar.js';
-import type { SessionSport } from '../lib/sport.js';
+import type { Sport } from '../lib/sport.js';
 
 /**
  * Requêtes du calendrier et des objectifs. Toutes filtrées par `user_id` :
@@ -34,11 +34,8 @@ export interface CalendarStore {
 interface CalRow {
   id: string;
   kind: EventKind;
-  sport: SessionSport | null;
+  sport: Sport | null;
   day: string;
-  start_time: string | null;
-  duration_sec: number | null;
-  target_rpe: number | null;
   name: string;
   description: string | null;
   race_priority: RacePriority | null;
@@ -52,7 +49,7 @@ interface CalRow {
   updated_at: Date;
 }
 
-const CAL_COLS = `id, kind, sport, to_char(day, 'YYYY-MM-DD') as day, to_char(start_time, 'HH24:MI') as start_time, duration_sec, target_rpe, name, description, race_priority, race_distance_m, race_goal,
+const CAL_COLS = `id, kind, sport, to_char(day, 'YYYY-MM-DD') as day, name, description, race_priority, race_distance_m, race_goal,
   origin, intervals_id, sync_status, sync_error, created_by, updated_at`;
 
 const calOf = (r: CalRow): CalendarRow => ({
@@ -60,9 +57,6 @@ const calOf = (r: CalRow): CalendarRow => ({
   kind: r.kind,
   sport: r.sport,
   day: r.day,
-  startTime: r.start_time,
-  durationSec: r.duration_sec,
-  targetRpe: r.target_rpe,
   name: r.name,
   description: r.description,
   racePriority: r.race_priority,
@@ -110,7 +104,7 @@ export function dbCalendarStore(userId: string): CalendarStore {
   return {
     async list(from, to) {
       const { rows } = await d.query<CalRow>(
-        `select ${CAL_COLS} from calendar_events where user_id = $1 and day between $2 and $3 order by day, start_time nulls first, created_at, id`,
+        `select ${CAL_COLS} from calendar_events where user_id = $1 and day between $2 and $3 order by day, created_at, id`,
         [userId, from, to],
       );
       return rows.map(calOf);
@@ -127,12 +121,12 @@ export function dbCalendarStore(userId: string): CalendarStore {
     async insert(r, maxFuture) {
       const { rows } = await d.query<CalRow>(
         `insert into calendar_events (user_id, kind, sport, day, name, description, race_priority, race_distance_m, race_goal,
-            origin, intervals_id, sync_status, sync_error, created_by, start_time, duration_sec, target_rpe)
-         select $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $16::time, $17, $18
+            origin, intervals_id, sync_status, sync_error, created_by)
+         select $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14
          where (select count(*) from calendar_events where user_id = $1 and day >= current_date) < $15
             or $4::date < current_date
          returning ${CAL_COLS}`,
-        [userId, r.kind, r.sport, r.day, r.name, r.description, r.racePriority, r.raceDistanceM, r.raceGoal, r.origin, r.intervalsId, r.syncStatus, r.syncError, r.createdBy, maxFuture, r.startTime, r.durationSec, r.targetRpe],
+        [userId, r.kind, r.sport, r.day, r.name, r.description, r.racePriority, r.raceDistanceM, r.raceGoal, r.origin, r.intervalsId, r.syncStatus, r.syncError, r.createdBy, maxFuture],
       );
       return rows[0] ? calOf(rows[0]) : null;
     },
@@ -140,11 +134,10 @@ export function dbCalendarStore(userId: string): CalendarStore {
     async update(id, r) {
       const { rows } = await d.query<CalRow>(
         `update calendar_events set kind = $3, sport = $4, day = $5, name = $6, description = $7, race_priority = $8,
-            race_distance_m = $9, race_goal = $10, intervals_id = $11, sync_status = $12, sync_error = $13,
-            start_time = $14::time, duration_sec = $15, target_rpe = $16, updated_at = now()
+            race_distance_m = $9, race_goal = $10, intervals_id = $11, sync_status = $12, sync_error = $13, updated_at = now()
          where user_id = $1 and id = $2
          returning ${CAL_COLS}`,
-        [userId, id, r.kind, r.sport, r.day, r.name, r.description, r.racePriority, r.raceDistanceM, r.raceGoal, r.intervalsId, r.syncStatus, r.syncError, r.startTime, r.durationSec, r.targetRpe],
+        [userId, id, r.kind, r.sport, r.day, r.name, r.description, r.racePriority, r.raceDistanceM, r.raceGoal, r.intervalsId, r.syncStatus, r.syncError],
       );
       return rows[0] ? calOf(rows[0]) : null;
     },

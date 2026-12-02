@@ -1,5 +1,5 @@
 import type { CalendarCategory, IntervalsEvent } from '../types.js';
-import { isSessionSport, sessionSportOfType, type SessionSport } from './sport.js';
+import { SPORTS, type Sport } from './sport.js';
 import { BadRequest, DATE_RE, validateString, validateUuid } from '../validation.js';
 
 /**
@@ -10,11 +10,8 @@ import { BadRequest, DATE_RE, validateString, validateUuid } from '../validation
 
 export const CALENDAR_LIMITS = { maxFuture: 500, maxGoals: 30, maxRange: 62 } as const;
 
-/**
- * `rest` : jour de repos prescrit par le coach ; `meeting` : débriefing ou appel
- * avec le coach. Les deux sont recopiés comme NOTE chez Intervals.icu.
- */
-export type EventKind = 'workout' | 'race' | 'note' | 'rest' | 'meeting';
+/** `rest` : jour de repos prescrit par le coach (recopié comme NOTE chez Intervals.icu). */
+export type EventKind = 'workout' | 'race' | 'note' | 'rest';
 export type RacePriority = 'A' | 'B' | 'C';
 export type SyncStatus = 'pending' | 'synced' | 'error';
 export type EventOrigin = 'app' | 'intervals';
@@ -24,14 +21,8 @@ export type CreatedBy = 'athlete' | 'coach' | 'intervals';
 export interface CalendarRow {
   id: string;
   kind: EventKind;
-  sport: SessionSport | null;
+  sport: Sport | null;
   day: string;
-  /** Heure facultative (HH:MM) : ordre dans la journée, heure de début chez Intervals.icu. */
-  startTime: string | null;
-  /** Durée prévue (secondes) d'une séance sans structure : renfo, mobilité, autre. */
-  durationSec: number | null;
-  /** Effort ressenti visé, de 1 à 10. */
-  targetRpe: number | null;
   name: string;
   description: string | null;
   racePriority: RacePriority | null;
@@ -50,12 +41,9 @@ export interface CalendarRow {
 export interface EventInput {
   kind: EventKind;
   date: string;
-  startTime: string | null;
-  durationSec: number | null;
-  targetRpe: number | null;
   name: string;
   description: string | null;
-  sport: SessionSport | null;
+  sport: Sport | null;
   racePriority: RacePriority | null;
   raceDistanceM: number | null;
   raceGoal: string | null;
@@ -63,7 +51,7 @@ export interface EventInput {
 
 export type EventPatch = Partial<Omit<EventInput, 'kind'>>;
 
-const KINDS: readonly EventKind[] = ['workout', 'race', 'note', 'rest', 'meeting'];
+const KINDS: readonly EventKind[] = ['workout', 'race', 'note', 'rest'];
 /** Nom d'un repos prescrit quand le coach n'en donne pas. */
 export const REST_NAME = 'Repos';
 const PRIORITIES: readonly RacePriority[] = ['A', 'B', 'C'];
@@ -80,34 +68,11 @@ function optionalString(v: unknown, name: string, max: number): string | null {
   return validateString(v, name, max);
 }
 
-function optionalSport(v: unknown): SessionSport | null {
+function optionalSport(v: unknown): Sport | null {
   if (v == null || v === '') return null;
-  if (isSessionSport(v)) return v;
-  fail('sport invalide (Ride, Run, Swim, Strength, Mobility ou Other)');
+  if (typeof v === 'string' && (SPORTS as readonly string[]).includes(v)) return v as Sport;
+  fail('sport invalide (Ride, Run ou Swim)');
 }
-
-const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
-
-function optionalTime(v: unknown): string | null {
-  if (v == null || v === '') return null;
-  if (typeof v !== 'string' || !TIME_RE.test(v)) fail('heure invalide (HH:MM)');
-  return v;
-}
-
-function optionalDuration(v: unknown): number | null {
-  if (v == null || v === '') return null;
-  if (typeof v !== 'number' || !Number.isInteger(v) || v < 60 || v > 86_400) fail('durée invalide (1 min à 24 h, en secondes)');
-  return v;
-}
-
-function optionalRpe(v: unknown): number | null {
-  if (v == null || v === '') return null;
-  if (typeof v !== 'number' || !Number.isInteger(v) || v < 1 || v > 10) fail('effort visé invalide (1 à 10)');
-  return v;
-}
-
-/** Sans sport : note, repos, débriefing. */
-export const hasSport = (kind: EventKind): boolean => kind === 'workout' || kind === 'race';
 
 function optionalPriority(v: unknown): RacePriority | null {
   if (v == null || v === '') return null;
@@ -129,7 +94,7 @@ function day(v: unknown, name = 'date'): string {
 /** Validation complète d'une création. */
 export function validateEventInput(body: unknown): EventInput {
   const b = isObj(body) ? body : {};
-  if (!KINDS.includes(b.kind as EventKind)) fail('kind invalide (workout, race, note, rest ou meeting)');
+  if (!KINDS.includes(b.kind as EventKind)) fail('kind invalide (workout, race, note ou rest)');
   const kind = b.kind as EventKind;
   const sport = optionalSport(b.sport);
   const racePriority = optionalPriority(b.racePriority);
@@ -141,13 +106,9 @@ export function validateEventInput(body: unknown): EventInput {
   return {
     kind,
     date: day(b.date),
-    // Un repos dure la journée : pas d'heure.
-    startTime: kind === 'rest' ? null : optionalTime(b.startTime),
-    durationSec: kind === 'workout' ? optionalDuration(b.durationSec) : null,
-    targetRpe: kind === 'workout' ? optionalRpe(b.targetRpe) : null,
     name: validateString(name, 'name', 120),
     description: optionalString(b.description, 'description', 4000),
-    sport: hasSport(kind) ? sport : null,
+    sport: kind === 'note' || kind === 'rest' ? null : sport,
     racePriority: kind === 'race' ? racePriority : null,
     raceDistanceM: kind === 'race' ? optionalDistance(b.raceDistanceM) : null,
     raceGoal: kind === 'race' ? optionalString(b.raceGoal, 'raceGoal', 200) : null,
@@ -168,9 +129,6 @@ export function validateEventPatch(body: unknown): EventPatch {
   }
   if (b.description !== undefined) patch.description = optionalString(b.description, 'description', 4000);
   if (b.sport !== undefined) patch.sport = optionalSport(b.sport);
-  if (b.startTime !== undefined) patch.startTime = optionalTime(b.startTime);
-  if (b.durationSec !== undefined) patch.durationSec = optionalDuration(b.durationSec);
-  if (b.targetRpe !== undefined) patch.targetRpe = optionalRpe(b.targetRpe);
   if (b.racePriority !== undefined) patch.racePriority = optionalPriority(b.racePriority);
   if (b.raceDistanceM !== undefined) patch.raceDistanceM = optionalDistance(b.raceDistanceM);
   if (b.raceGoal !== undefined) patch.raceGoal = optionalString(b.raceGoal, 'raceGoal', 200);
@@ -184,7 +142,7 @@ export function validateEventPatch(body: unknown): EventPatch {
  */
 export function categoryOf(kind: EventKind, racePriority: RacePriority | null): CalendarCategory {
   if (kind === 'race') return `RACE_${racePriority ?? 'C'}` as CalendarCategory;
-  return kind === 'note' || kind === 'rest' || kind === 'meeting' ? 'NOTE' : 'WORKOUT';
+  return kind === 'note' || kind === 'rest' ? 'NOTE' : 'WORKOUT';
 }
 
 const IMPORTABLE: ReadonlySet<string> = new Set(['WORKOUT', 'RACE_A', 'RACE_B', 'RACE_C', 'NOTE']);
@@ -196,13 +154,10 @@ export function eventJson(r: CalendarRow): IntervalsEvent & Record<string, unkno
     appId: r.id,
     category: categoryOf(r.kind, r.racePriority),
     type: r.sport ?? undefined,
-    start_date_local: `${r.day}T${r.startTime ?? '00:00'}:00`,
+    start_date_local: `${r.day}T00:00:00`,
     name: r.name,
     description: r.description ?? undefined,
     kind: r.kind,
-    startTime: r.startTime,
-    durationSec: r.durationSec,
-    targetRpe: r.targetRpe,
     racePriority: r.racePriority,
     raceDistanceM: r.raceDistanceM,
     raceGoal: r.raceGoal,
@@ -217,16 +172,12 @@ export function importedFields(e: IntervalsEvent): Omit<CalendarRow, 'id' | 'upd
   const category = e.category ?? '';
   if (!IMPORTABLE.has(category) || e.id == null) return null;
   const kind: EventKind = category === 'NOTE' ? 'note' : category.startsWith('RACE_') ? 'race' : 'workout';
-  const time = e.start_date_local.slice(11, 16);
+  const sport = (SPORTS as readonly string[]).includes(e.type ?? '') ? (e.type as Sport) : null;
   const name = (e.name ?? '').trim().slice(0, 120) || (kind === 'race' ? 'Compétition' : kind === 'note' ? 'Note' : 'Séance');
   return {
     kind,
-    // Un type que l'app ne connaît pas devient « Other » : la séance reste modifiable.
-    sport: kind === 'note' ? null : sessionSportOfType(e.type),
+    sport: kind === 'note' ? null : sport,
     day: e.start_date_local.slice(0, 10),
-    startTime: TIME_RE.test(time) && time !== '00:00' ? time : null,
-    durationSec: null,
-    targetRpe: null,
     name,
     description: e.description ? e.description.slice(0, 4000) : null,
     racePriority: kind === 'race' ? (category.slice(-1) as RacePriority) : null,
