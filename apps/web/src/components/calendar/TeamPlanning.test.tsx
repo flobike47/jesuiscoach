@@ -18,6 +18,11 @@ vi.mock('@/components/calendar/EventSheets', () => ({
       {event.start_date_local.slice(0, 10)}
     </div>
   ),
+  useSeriesMutations: () => ({
+    create: { mutateAsync: vi.fn(), isPending: false },
+    update: { mutateAsync: vi.fn(), isPending: false },
+    stop: { mutateAsync: vi.fn(), isPending: false },
+  }),
 }));
 
 import * as planning from '@/hooks/useTeamPlanning';

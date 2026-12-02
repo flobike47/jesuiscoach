@@ -47,6 +47,11 @@ vi.mock('@/hooks/useCalendarData', () => ({
     remove: { mutateAsync: vi.fn(), isPending: false },
     resync: { mutateAsync: vi.fn(), isPending: false },
   }),
+  useSeriesMutations: () => ({
+    create: { mutateAsync: vi.fn(), isPending: false },
+    update: { mutateAsync: vi.fn(), isPending: false },
+    stop: { mutateAsync: vi.fn(), isPending: false },
+  }),
 }));
 
 describe('CalendarView - vue semaine', () => {

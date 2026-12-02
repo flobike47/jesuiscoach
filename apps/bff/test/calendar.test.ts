@@ -20,6 +20,8 @@ const row = (over: Partial<CalendarRow> = {}): CalendarRow => ({
   syncStatus: 'synced',
   syncError: null,
   createdBy: 'coach',
+  seriesId: null,
+  seriesDetached: false,
   updatedAt: '2026-11-01T10:00:00.000Z',
   ...over,
 });

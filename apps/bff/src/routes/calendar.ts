@@ -42,7 +42,7 @@ interface AssignBody {
 }
 
 /** Accès en lecture ou en écriture au calendrier d'un athlète : connecté, id valide, droit de voir (404 sinon). */
-async function access(req: FastifyRequest, id: string): Promise<{ me: AuthUser; by: 'athlete' | 'coach' }> {
+export async function access(req: FastifyRequest, id: string): Promise<{ me: AuthUser; by: 'athlete' | 'coach' }> {
   const me = requireUser(req);
   if (!ATHLETE_ID_RE.test(id)) throw new BadRequest('id invalide');
   await assertCanView(me, id);

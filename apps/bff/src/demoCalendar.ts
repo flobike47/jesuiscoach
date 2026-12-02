@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { CalendarStore, NewCalendarRow } from './db/calendarRepo.js';
 import { addDays } from './lib/care.js';
 import { categoryOf, parisToday, type CalendarRow, type GoalInput, type GoalRow } from './lib/calendar.js';
+import type { SeriesRow } from './lib/series.js';
 import { demoSource } from './sources.js';
 
 /**
@@ -26,8 +27,10 @@ export function demoCalendarStore(athleteId: string): Promise<CalendarStore> {
 async function createStore(athleteId: string): Promise<CalendarStore> {
   const rows = new Map<string, CalendarRow>();
   const goals = new Map<string, GoalRow>();
+  const series = new Map<string, SeriesRow>();
   const now = () => new Date().toISOString();
-  const byDay = (a: CalendarRow, b: CalendarRow) => a.day.localeCompare(b.day) || a.id.localeCompare(b.id);
+  // Même ordre que la base : par jour, sans heure d'abord, puis par heure.
+  const byDay = (a: CalendarRow, b: CalendarRow) => a.day.localeCompare(b.day) || (a.startTime ?? '').localeCompare(b.startTime ?? '') || a.id.localeCompare(b.id);
 
   const store: CalendarStore = {
     async list(from, to) {
@@ -40,14 +43,15 @@ async function createStore(athleteId: string): Promise<CalendarStore> {
       const today = parisToday();
       const future = [...rows.values()].filter((x) => x.day >= today).length;
       if (r.day >= today && future >= maxFuture) return null;
-      const row: CalendarRow = { ...r, id: randomUUID(), updatedAt: now() };
+      const row: CalendarRow = { ...r, seriesId: r.seriesId && series.has(r.seriesId) ? r.seriesId : null, id: randomUUID(), updatedAt: now() };
       rows.set(row.id, row);
       return row;
     },
     async update(id, r) {
       const current = rows.get(id);
       if (!current) return null;
-      const row: CalendarRow = { ...r, id, updatedAt: now() };
+      // Comme la base : le lien à la série ne change pas par une mise à jour.
+      const row: CalendarRow = { ...r, seriesId: current.seriesId, id, updatedAt: now() };
       rows.set(id, row);
       return row;
     },
@@ -81,6 +85,35 @@ async function createStore(athleteId: string): Promise<CalendarStore> {
     async deleteGoal(id) {
       return goals.delete(id);
     },
+    async insertSeries(s, createdBy) {
+      const row: SeriesRow = { ...s, id: randomUUID(), createdBy, stoppedAt: null, updatedAt: now() };
+      series.set(row.id, row);
+      return row;
+    },
+    async series(id) {
+      return series.get(id) ?? null;
+    },
+    async activeSeries(from) {
+      return [...series.values()].filter((s) => !s.stoppedAt && s.endDay >= from).sort((a, b) => a.startDay.localeCompare(b.startDay));
+    },
+    async updateSeriesTemplate(id, t) {
+      const cur = series.get(id);
+      if (!cur) return null;
+      const row: SeriesRow = { ...cur, sport: t.sport, name: t.name, description: t.description, startTime: t.startTime, durationSec: t.durationSec, targetRpe: t.targetRpe, updatedAt: now() };
+      series.set(id, row);
+      return row;
+    },
+    async stopSeries(id, lastDay) {
+      const cur = series.get(id);
+      if (!cur) return null;
+      const end = lastDay < cur.endDay ? lastDay : cur.endDay;
+      const row: SeriesRow = { ...cur, stoppedAt: now(), endDay: end < cur.startDay ? cur.startDay : end, updatedAt: now() };
+      series.set(id, row);
+      return row;
+    },
+    async seriesRows(seriesId, from) {
+      return [...rows.values()].filter((r) => r.seriesId === seriesId && r.day >= from).sort(byDay);
+    },
   };
 
   if (athleteId === 'demo-1') await seed(store, athleteId);
@@ -110,11 +143,13 @@ async function seed(store: CalendarStore, athleteId: string): Promise<void> {
       syncStatus: 'synced',
       syncError: null,
       createdBy: 'coach',
+      seriesId: null,
+      seriesDetached: false,
     },
     Number.MAX_SAFE_INTEGER,
   );
   // Séance de renfo (demain soir) et débriefing (après-demain) : les types hors vélo.
-  const extras: Array<Omit<NewCalendarRow, 'intervalsId' | 'origin' | 'syncStatus' | 'syncError' | 'createdBy'>> = [
+  const extras: Array<Omit<NewCalendarRow, 'intervalsId' | 'origin' | 'syncStatus' | 'syncError' | 'createdBy' | 'seriesId' | 'seriesDetached'>> = [
     {
       kind: 'workout',
       sport: 'Strength',
@@ -151,7 +186,7 @@ async function seed(store: CalendarStore, athleteId: string): Promise<void> {
       ...(x.description ? { description: x.description } : {}),
       ...(x.sport ? { sport: x.sport } : {}),
     });
-    await store.insert({ ...x, origin: 'app', intervalsId: String(created.id), syncStatus: 'synced', syncError: null, createdBy: 'coach' }, Number.MAX_SAFE_INTEGER);
+    await store.insert({ ...x, origin: 'app', intervalsId: String(created.id), syncStatus: 'synced', syncError: null, createdBy: 'coach', seriesId: null, seriesDetached: false }, Number.MAX_SAFE_INTEGER);
   }
 
   const base = { targetValue: null, achievedOn: null, note: null };

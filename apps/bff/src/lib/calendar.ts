@@ -42,6 +42,10 @@ export interface CalendarRow {
   syncStatus: SyncStatus;
   syncError: string | null;
   createdBy: CreatedBy;
+  /** Occurrence d'une série récurrente (calendar_series), sinon null. */
+  seriesId: string | null;
+  /** Occurrence modifiée seule : les modifications de la série ne la touchent plus. */
+  seriesDetached: boolean;
   /** ISO 8601 : sert à ignorer une ligne modifiée pendant une lecture Intervals.icu. */
   updatedAt: string;
 }
@@ -209,6 +213,8 @@ export function eventJson(r: CalendarRow): IntervalsEvent & Record<string, unkno
     origin: r.origin,
     syncStatus: r.syncStatus,
     syncError: r.syncError,
+    seriesId: r.seriesId,
+    seriesDetached: r.seriesDetached,
   };
 }
 
@@ -237,6 +243,8 @@ export function importedFields(e: IntervalsEvent): Omit<CalendarRow, 'id' | 'upd
     syncStatus: 'synced',
     syncError: null,
     createdBy: 'intervals',
+    seriesId: null,
+    seriesDetached: false,
   };
 }
 

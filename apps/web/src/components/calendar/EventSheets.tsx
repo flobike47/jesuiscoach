@@ -5,7 +5,10 @@ import { StructureEditor } from '@/components/workout/StructureEditor';
 import { CheckCircle2 } from 'lucide-react';
 import { Cell, Segmented, Sheet } from '@/components/ios';
 import { useActivityLink } from '@/hooks/useActivityLink';
-import { useEventMutations } from '@/hooks/useCalendarData';
+import { useEventMutations, useSeriesMutations } from '@/hooks/useCalendarData';
+import { weekdayOf } from '@/lib/batchSend';
+import { SERIES_MAX_OCCURRENCES, seriesDays } from '@/lib/recurrence';
+import { RepeatFields, type RepeatValue } from './RepeatFields';
 import { convertForSport } from '@/lib/workoutBlocks';
 import { eventTime, isEndurance, SESSION_SPORTS, sessionSportOf, type SessionSport } from '@/lib/sessionType';
 import type { AppEvent, EventInput, EventPatch, RacePriority } from '@/services/calendarApi';
@@ -89,8 +92,11 @@ export function EditEventSheet({
   activityId?: string | null;
 }) {
   const { update, remove } = useEventMutations();
+  const series = useSeriesMutations();
   const activityLink = useActivityLink();
   const kind = editKindOf(event);
+  /** Occurrence d'une série : choix « cette séance » / « celle-ci et les suivantes » (maquette R). */
+  const [ask, setAsk] = useState<{ mode: 'save'; patch: EventPatch } | { mode: 'delete' } | null>(null);
   const current = event.start_date_local.slice(0, 10);
   const initialSport = sessionSportOf(event.type);
   const initialTime = eventTime(event) ?? '';
@@ -103,7 +109,7 @@ export function EditEventSheet({
   const [effort, setEffort] = useState<number | null>(event.targetRpe ?? null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const busy = update.isPending || remove.isPending;
+  const busy = update.isPending || remove.isPending || series.update.isPending || series.stop.isPending;
   const eventId = String(event.id);
   const done = activityId ? activityLink(athleteId, activityId) : null;
 
@@ -131,6 +137,8 @@ export function EditEventSheet({
     }
     if (kind !== 'race' && description !== (event.description ?? '')) patch.description = description;
     if (Object.keys(patch).length === 0) return onClose();
+    // Occurrence d'une série, et pas seulement déplacée : on demande la portée.
+    if (event.seriesId && Object.keys(patch).some((k) => k !== 'date')) return setAsk({ mode: 'save', patch });
     try {
       await update.mutateAsync({ athleteId, eventId, body: patch });
       onClose();
@@ -139,7 +147,49 @@ export function EditEventSheet({
     }
   };
 
+  /** « Celle-ci et les suivantes » : la série (gabarit + occurrences à venir) ; un déplacement ne vaut que pour celle-ci. */
+  const saveFollowing = async (patch: EventPatch) => {
+    if (!event.seriesId) return;
+    setAsk(null);
+    setError(null);
+    const { date: moved, ...rest } = patch;
+    try {
+      const res = await series.update.mutateAsync({ athleteId, seriesId: event.seriesId, from: current, body: rest });
+      if (moved) await update.mutateAsync({ athleteId, eventId, body: { date: moved } });
+      if (res.errors.length) return setError(res.errors.map((x) => `${dayjs(x.day).format('dd D MMM')} : ${x.error}`).join(' · '));
+      onClose();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
+  const saveThisOne = async (patch: EventPatch) => {
+    setAsk(null);
+    setError(null);
+    try {
+      await update.mutateAsync({ athleteId, eventId, body: patch });
+      onClose();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
+  /** « Arrêter la série » à partir de cette séance : elle et les suivantes disparaissent. */
+  const stopFollowing = async () => {
+    if (!event.seriesId) return;
+    setAsk(null);
+    setError(null);
+    try {
+      const res = await series.stop.mutateAsync({ athleteId, seriesId: event.seriesId, from: current });
+      if (res.errors.length) return setError(res.errors.map((x) => `${dayjs(x.day).format('dd D MMM')} : ${x.error}`).join(' · '));
+      onClose();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
   const destroy = async () => {
+    if (event.seriesId && !confirmDelete) return setAsk({ mode: 'delete' });
     if (!confirmDelete) return setConfirmDelete(true);
     setError(null);
     try {
@@ -237,6 +287,50 @@ export function EditEventSheet({
           {error}
         </p>
       )}
+
+      {ask && (
+        <Sheet open onClose={() => setAsk(null)} title="Séance récurrente ↻">
+          <p className="footnote secondary" style={{ margin: '0 4px 12px', lineHeight: 1.4 }}>
+            {ask.mode === 'save'
+              ? 'Cette séance fait partie d’une série. Une séance modifiée seule garde ↻ mais ne suit plus les changements de la série.'
+              : 'Cette séance fait partie d’une série.'}
+          </p>
+          <div className="group">
+            {ask.mode === 'save' ? (
+              <>
+                <button type="button" className="cell" style={{ color: 'var(--tint)', justifyContent: 'center' }} onClick={() => saveThisOne(ask.patch)}>
+                  Cette séance seulement
+                </button>
+                <button type="button" className="cell" style={{ color: 'var(--tint)', justifyContent: 'center' }} onClick={() => saveFollowing(ask.patch)}>
+                  Celle-ci et les suivantes
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="cell"
+                  style={{ color: 'var(--red)', justifyContent: 'center' }}
+                  onClick={() => {
+                    setAsk(null);
+                    setConfirmDelete(true);
+                  }}
+                >
+                  Supprimer cette séance seulement
+                </button>
+                <button type="button" className="cell" style={{ color: 'var(--red)', justifyContent: 'center' }} onClick={stopFollowing}>
+                  Arrêter la série à partir de celle-ci
+                </button>
+              </>
+            )}
+          </div>
+          <div className="group" style={{ marginTop: 12 }}>
+            <button type="button" className="cell" style={{ justifyContent: 'center', fontWeight: 600, color: 'var(--tint)' }} onClick={() => setAsk(null)}>
+              Annuler
+            </button>
+          </div>
+        </Sheet>
+      )}
     </Sheet>
   );
 }
@@ -250,7 +344,9 @@ const NEW_CHOICES: readonly EntryChoice[] = ['Ride', 'Run', 'Swim', 'Strength', 
  */
 export function NewEventSheet({ athleteId, weekStart, defaultDay, onClose, allowRest = false }: { athleteId: string; weekStart: dayjs.Dayjs; defaultDay: dayjs.Dayjs; onClose: () => void; allowRest?: boolean }) {
   const { create } = useEventMutations();
+  const series = useSeriesMutations();
   const [choice, setChoice] = useState<EntryChoice>('Ride');
+  const [repeat, setRepeat] = useState<RepeatValue>(() => ({ on: false, weekdays: [weekdayOf(defaultDay.format('YYYY-MM-DD'))], weeks: 4 }));
   const [name, setName] = useState('');
   const [date, setDate] = useState(defaultDay.format('YYYY-MM-DD'));
   const [time, setTime] = useState('');
@@ -288,6 +384,24 @@ export function NewEventSheet({ athleteId, weekStart, defaultDay, onClose, allow
     }
     if (kind === 'race') Object.assign(body, { racePriority: priority, raceDistanceM: km ? Math.round(km * 1000) : null, raceGoal: goalText.trim() || null });
     if (kind === 'note' || kind === 'rest' || kind === 'meeting') Object.assign(body, { description: description || null });
+    // Série récurrente : séance ou débriefing, certains jours de la semaine, pendant N semaines.
+    if (repeat.on && (kind === 'workout' || kind === 'meeting')) {
+      if (repeat.weekdays.length === 0) return setError('Choisis au moins un jour de la semaine.');
+      if (seriesDays(date, repeat.weekdays, repeat.weeks).length > SERIES_MAX_OCCURRENCES) return setError(`${SERIES_MAX_OCCURRENCES} séances au plus par série.`);
+      try {
+        const res = await series.create.mutateAsync({ athleteId, body: { ...body, kind, weekdays: repeat.weekdays, startDay: date, weeks: repeat.weeks } });
+        const notes = [
+          ...res.skipped.map((x) => `${dayjs(x.day).format('dd D MMM')} sauté (${x.reason})`),
+          ...res.errors.map((x) => `${dayjs(x.day).format('dd D MMM')} : ${x.error}`),
+        ];
+        // Tout est passé : on ferme ; sinon on montre ce qui a été sauté ou n'a pas pu partir.
+        if (notes.length === 0 && !again) return onClose();
+        setAdded(`${body.name} ↻ ${res.created} séance${res.created > 1 ? 's' : ''}${notes.length ? ` — ${notes.join(' · ')}` : ''}`);
+      } catch (e) {
+        setError((e as Error).message);
+      }
+      return;
+    }
     try {
       await create.mutateAsync({ athleteId, body });
       if (!again) return onClose();
@@ -310,8 +424,8 @@ export function NewEventSheet({ athleteId, weekStart, defaultDay, onClose, allow
       onClose={onClose}
       title="Ajouter"
       action={
-        <button type="button" onClick={() => save()} disabled={create.isPending} style={{ color: 'var(--tint)', fontWeight: 600, minHeight: 44 }}>
-          {create.isPending ? 'Envoi…' : 'OK'}
+        <button type="button" onClick={() => save()} disabled={create.isPending || series.create.isPending} style={{ color: 'var(--tint)', fontWeight: 600, minHeight: 44 }}>
+          {create.isPending || series.create.isPending ? 'Envoi…' : 'OK'}
         </button>
       }
     >
@@ -340,6 +454,8 @@ export function NewEventSheet({ athleteId, weekStart, defaultDay, onClose, allow
           <p className="section-footer">Un rendez-vous avec l'athlète : visible dans son calendrier, rien n'est envoyé à la montre.</p>
         </>
       )}
+
+      {(sport || choice === 'meeting') && <RepeatFields start={date} value={repeat} onChange={setRepeat} />}
 
       {choice === 'race' && (
         <>
@@ -388,7 +504,7 @@ export function NewEventSheet({ athleteId, weekStart, defaultDay, onClose, allow
       </div>
       {added && (
         <p role="status" className="footnote" style={{ color: 'var(--green)', margin: '8px 4px 0' }}>
-          « {added} » ajoutée le {dayjs(date).format('D MMMM')}. Ajoute la suivante.
+          {added.includes('↻') ? added : `« ${added} » ajoutée le ${dayjs(date).format('D MMMM')}. Ajoute la suivante.`}
         </p>
       )}
 

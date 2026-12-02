@@ -3,8 +3,8 @@ import dayjs from 'dayjs';
 import { Sheet } from '@/components/ios';
 import { NumberStepper } from '@/components/common/NumberStepper';
 import { useTeam } from '@/hooks/useCoach';
-import { useApplyWorkouts } from '@/hooks/useBatchSend';
-import { sendProblem, sendReport } from '@/lib/batchSend';
+import { useSeriesMutations } from '@/hooks/useCalendarData';
+import { sendProblem } from '@/lib/batchSend';
 import { RECURRENCE_MAX_WEEKS, WEEKDAY_NAMES, recurrenceRange, recurrenceWorkouts } from '@/lib/recurrence';
 import { parseWorkout, SPORT_LABELS } from '@/lib/workout';
 import { AthletePicker } from './AthletePicker';
@@ -16,12 +16,12 @@ const fmt = (day: string) => dayjs(day).format('ddd D MMM');
 
 /**
  * Séance récurrente : la même séance certains jours de la semaine, pendant
- * N semaines (12 au plus), pour un ou plusieurs athlètes. Les séances sont
- * créées d'un coup, indépendantes les unes des autres.
+ * N semaines (12 au plus), pour un ou plusieurs athlètes. Une série enregistrée
+ * par athlète : ses séances portent ↻ et se modifient seules ou toutes ensemble.
  */
 export function RecurringSheet({ onClose }: { onClose: () => void }) {
   const team = useTeam();
-  const apply = useApplyWorkouts();
+  const { create } = useSeriesMutations();
   const athletes = useMemo(() => [...(team.data?.athletes ?? [])].sort((a, b) => a.name.localeCompare(b.name, 'fr')), [team.data]);
   const [workout, setWorkout] = useState<Source | null>(null);
   const [picking, setPicking] = useState(true);
@@ -46,13 +46,26 @@ export function RecurringSheet({ onClose }: { onClose: () => void }) {
   const toggleDay = (d: number) => setWeekdays((cur) => (cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d].sort()));
 
   const run = async () => {
+    if (!workout) return;
     setMessage(null);
-    try {
-      const { total, results } = await apply.mutateAsync({ workouts, athleteIds: [...selected], startDate: start });
-      setMessage(sendReport(total, results, (id) => athletes.find((a) => a.id === id)?.name ?? id));
-    } catch (e) {
-      setMessage({ ok: false, text: (e as Error).message });
+    const nameOf = (id: string) => athletes.find((a) => a.id === id)?.name ?? id;
+    let created = 0;
+    const notes: string[] = [];
+    // Une série par athlète, l'un après l'autre (chaque athlète a son quota Intervals.icu).
+    for (const id of [...selected]) {
+      try {
+        const res = await create.mutateAsync({
+          athleteId: id,
+          body: { kind: 'workout', sport: workout.sport ?? 'Ride', name: workout.name, description: workout.description, weekdays, startDay: start, weeks },
+        });
+        created += res.created;
+        if (res.skipped.length) notes.push(`${nameOf(id)} : ${res.skipped.map((x) => `${fmt(x.day)} sauté (${x.reason})`).join(', ')}`);
+        if (res.errors.length) notes.push(`${nameOf(id)} : ${res.errors.length} non envoyée${res.errors.length > 1 ? 's' : ''} à Intervals.icu`);
+      } catch (e) {
+        notes.push(`${nameOf(id)} : ${(e as Error).message}`);
+      }
     }
+    setMessage({ ok: notes.length === 0, text: `${plural(created, 'séance')} créée${created > 1 ? 's' : ''}.${notes.length ? ` ${notes.join(' · ')}` : ''}` });
   };
 
   return (
@@ -112,12 +125,12 @@ export function RecurringSheet({ onClose }: { onClose: () => void }) {
               {problem}
             </p>
           )}
-          <button type="button" className="button filled block pressable" style={{ marginTop: 14 }} disabled={apply.isPending || problem != null || message?.ok === true} onClick={run}>
-            {apply.isPending ? 'Envoi…' : message?.ok ? 'Séances programmées' : `Programmer ${plural(writes, 'séance')}`}
+          <button type="button" className="button filled block pressable" style={{ marginTop: 14 }} disabled={create.isPending || problem != null || message != null} onClick={run}>
+            {create.isPending ? 'Envoi…' : message ? 'Séances programmées' : `Programmer ${plural(writes, 'séance')}`}
           </button>
           <p className="section-footer">
-            Ce ne sont pas des séances liées : chacune se modifie, se déplace ou se supprime seule dans le calendrier. Au plus 40 occurrences et 120 envois à la
-            fois.
+            Une série par athlète : chaque séance porte ↻ et se modifie seule, ou avec toutes les suivantes. Les jours de repos prescrit, d’indisponibilité ou de
+            blessure sont sautés. Au plus 40 occurrences et 120 envois à la fois.
           </p>
           {message && (
             <p role={message.ok ? 'status' : 'alert'} className="footnote" style={{ color: message.ok ? 'var(--green)' : 'var(--red)', margin: '10px 4px 0' }}>

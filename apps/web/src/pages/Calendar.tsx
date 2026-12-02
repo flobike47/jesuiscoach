@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import dayjs from 'dayjs';
-import { ChevronLeft, ChevronRight, Check, Flag, Plus, X, MoreVertical, MessageSquare } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Check, Flag, Plus, X, MoreVertical, MessageSquare, Repeat } from 'lucide-react';
 import { Page, Placeholder, Segmented, Sheet, SkeletonList } from '@/components/ios';
 import { AthletePicker } from '@/components/calendar/AthletePicker';
 import { EditEventSheet, NewEventSheet } from '@/components/calendar/EventSheets';
@@ -307,6 +307,7 @@ export function CalendarView({ fixed, account }: { fixed?: { id: string; title: 
                               {time && <span className="tabular-nums" style={{ fontSize: 12, color: 'var(--label-2)', flexShrink: 0 }}>{time}</span>}
                               {sport !== 'Ride' ? <EntryIcon choice={sport} size={15} /> : null}
                               <span style={{ flex: 1, minWidth: 0, fontSize: 16 }}>{e.name ?? 'Séance'}</span>
+                              {e.seriesId && <Repeat size={13} color="var(--label-2)" aria-label="Séance récurrente" style={{ flexShrink: 0 }} />}
                               {stats.seconds > 0 ? (
                                 <span style={{ fontSize: 13, color: 'var(--label-2)', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
                                   {formatDuration(stats.seconds)} · {formatLoad(stats.load)}
@@ -358,6 +359,7 @@ export function CalendarView({ fixed, account }: { fixed?: { id: string; title: 
                           <MessageSquare size={16} color="var(--indigo)" aria-hidden style={{ flexShrink: 0 }} />
                           {time && <span className="tabular-nums" style={{ fontSize: 12, color: 'var(--label-2)', flexShrink: 0 }}>{time}</span>}
                           <span style={{ flex: 1, minWidth: 0, fontSize: 16 }}>{e.name ?? 'Débriefing'}</span>
+                          {e.seriesId && <Repeat size={13} color="var(--label-2)" aria-label="Récurrent" style={{ flexShrink: 0 }} />}
                           <span style={{ fontSize: 13, color: 'var(--label-2)', flexShrink: 0 }}>Débriefing</span>
                         </button>
                       );

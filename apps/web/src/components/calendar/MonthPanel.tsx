@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import dayjs from 'dayjs';
-import { Check, ChevronRight, Circle, Flag, X } from 'lucide-react';
+import { Check, ChevronRight, Circle, Flag, X, Repeat } from 'lucide-react';
 import { Placeholder, SkeletonList } from '@/components/ios';
 import { MonthView } from '@/components/calendar/MonthView';
 import { RestCard } from '@/components/calendar/RestDay';
@@ -157,6 +157,7 @@ export function MonthPanel({
                   {workout && sport !== 'Ride' && <EntryIcon choice={sport} size={15} />}
                   {isMeeting(e) && <EntryIcon choice="meeting" size={15} />}
                   <span style={{ flex: 1, minWidth: 0 }}>{e.name ?? 'Séance'}</span>
+                  {e.seriesId && <Repeat size={13} color="var(--label-2)" aria-label="Séance récurrente" />}
                   {workout && stats.seconds > 0 && (
                     <span className="footnote secondary tabular-nums">
                       {isEndurance(sport) ? `${formatDuration(stats.seconds)} · ${formatLoad(stats.load)}` : formatMinutes(stats.seconds)}

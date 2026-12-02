@@ -3,8 +3,8 @@ import { addDays, SEND_LIMITS, weekdayOf } from '@/lib/batchSend';
 
 /**
  * Séance récurrente (« la sortie club tous les mardis pendant 8 semaines ») :
- * des séances indépendantes, créées d'un coup. Aucune série n'est gardée :
- * modifier ou supprimer une occurrence ne touche pas les autres.
+ * jours des occurrences et aperçu. La série elle-même est enregistrée par le
+ * BFF (POST /athletes/:id/series), qui saute repos, indisponibilités et blessures.
  */
 
 /** 12 semaines au plus : au-delà, le plan se prépare plutôt bloc par bloc (et le quota de l'athlète suit). */
@@ -38,4 +38,12 @@ export function recurrenceWorkouts(
 export function recurrenceRange(start: string, days: number[]): { first: string; last: string } | null {
   if (days.length === 0) return null;
   return { first: addDays(start, days[0]), last: addDays(start, days[days.length - 1]) };
+}
+
+/** Séries enregistrées (BFF) : 40 occurrences au plus (quota Intervals.icu de l'athlète). */
+export const SERIES_MAX_OCCURRENCES = 40;
+
+/** Dates des occurrences d'une série (AAAA-MM-JJ), dans l'ordre. */
+export function seriesDays(start: string, weekdays: number[], weeks: number): string[] {
+  return recurrenceDays(start, weekdays, weeks).map((day) => addDays(start, day));
 }

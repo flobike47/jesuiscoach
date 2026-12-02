@@ -48,3 +48,11 @@ describe('recurrenceWorkouts et recurrenceRange', () => {
     expect(recurrenceRange('2026-11-30', [])).toBeNull();
   });
 });
+
+describe('seriesDays', () => {
+  it('donne les dates des occurrences (0 = lundi)', async () => {
+    const { seriesDays } = await import('./recurrence');
+    // 2026-11-30 est un lundi : mardis et jeudis pendant 2 semaines.
+    expect(seriesDays('2026-11-30', [1, 3], 2)).toEqual(['2026-12-01', '2026-12-03', '2026-12-08', '2026-12-10']);
+  });
+});

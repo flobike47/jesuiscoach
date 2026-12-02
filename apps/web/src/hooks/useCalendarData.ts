@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { calendarApi, type EventInput, type EventPatch, type GoalInput } from '@/services/calendarApi';
+import { calendarApi, type EventInput, type EventPatch, type GoalInput, type SeriesInput, type SeriesPatch } from '@/services/calendarApi';
 
 /** Données du calendrier, de la vue « Aujourd'hui » et des objectifs (BFF : routes/calendar.ts). */
 
@@ -35,6 +35,24 @@ export function useEventMutations() {
   });
   const resync = useMutation({ mutationFn: (v: { athleteId: string; eventId: string }) => calendarApi.resyncEvent(v.athleteId, v.eventId), onSuccess: refresh });
   return { create, update, remove, resync };
+}
+
+/** Séries récurrentes : créer, modifier « celle-ci et les suivantes », arrêter. */
+export function useSeriesMutations() {
+  const qc = useQueryClient();
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: ['calendar'] });
+    qc.invalidateQueries({ queryKey: ['series'] });
+    qc.invalidateQueries({ queryKey: ['team-today'] });
+    qc.invalidateQueries({ queryKey: ['team-calendar'] });
+  };
+  const create = useMutation({ mutationFn: (v: { athleteId: string; body: SeriesInput }) => calendarApi.createSeries(v.athleteId, v.body), onSettled: refresh });
+  const update = useMutation({
+    mutationFn: (v: { athleteId: string; seriesId: string; from: string; body: SeriesPatch }) => calendarApi.updateSeries(v.athleteId, v.seriesId, v.from, v.body),
+    onSettled: refresh,
+  });
+  const stop = useMutation({ mutationFn: (v: { athleteId: string; seriesId: string; from: string }) => calendarApi.stopSeries(v.athleteId, v.seriesId, v.from), onSettled: refresh });
+  return { create, update, stop };
 }
 
 export function useGoalMutations() {

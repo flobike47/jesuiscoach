@@ -436,3 +436,77 @@ describe('/team/today : plusieurs séances dans la journée', () => {
     ]);
   });
 });
+
+describe('séances récurrentes : série enregistrée (retours testeurs)', () => {
+  const seriesUrl = (athlete = ATHLETE_B) => `/api/athletes/${athlete}/series`;
+  /** Lundi de la semaine prochaine : les 4 occurrences (lu, je × 2 semaines) sont toutes à venir. */
+  const monday = (() => {
+    const wd = (new Date(`${T}T12:00:00Z`).getUTCDay() + 6) % 7;
+    return addDays(7 - wd);
+  })();
+  const at = (n: number) => new Date(Date.parse(`${monday}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+  const body = { kind: 'workout', sport: 'Ride', name: 'Sweet spot', description: '- 12m 90%', startTime: '07:30', weekdays: [0, 3], startDay: monday, weeks: 2 };
+  const dayOf = (d: unknown) => (d instanceof Date ? d.toISOString().slice(0, 10) : String(d));
+  const seriesRows = async () => (await rows('calendar_events')).filter((r) => r.series_id != null).sort((a, b) => dayOf(a.day).localeCompare(dayOf(b.day)));
+
+  it('crée la série et ses occurrences (une écriture Intervals.icu chacune)', async () => {
+    const res = await call('POST', seriesUrl(), 'token-a', body);
+    expect(res.statusCode).toBe(201);
+    expect(res.json()).toMatchObject({ created: 4, skipped: [], errors: [], series: { weekdays: [0, 3], startDay: monday, endDay: at(13) } });
+    const occ = await seriesRows();
+    expect(occ).toHaveLength(4);
+    expect(new Set(occ.map((r) => r.series_id)).size).toBe(1);
+    expect(icu.calls.filter((c) => c[0] === 'create')).toHaveLength(4);
+    const read = await call('GET', `${cal()}?from=${at(0)}&to=${at(13)}`, 'token-a');
+    expect(read.json().events.every((e: { seriesId: string | null }) => e.seriesId === res.json().series.id)).toBe(true);
+    expect((await call('GET', seriesUrl(), 'token-a')).json().series).toEqual([expect.objectContaining({ name: 'Sweet spot', remaining: 4 })]);
+  });
+
+  it('saute un jour de repos prescrit et le dit', async () => {
+    await call('POST', eventsUrl(), 'token-a', { kind: 'rest', date: at(3) });
+    const res = await call('POST', seriesUrl(), 'token-a', body);
+    expect(res.json()).toMatchObject({ created: 3, skipped: [{ day: at(3), reason: 'repos prescrit' }] });
+  });
+
+  it('refuse trop de semaines ou d’occurrences, et un athlète hors équipe', async () => {
+    expect((await call('POST', seriesUrl(), 'token-a', { ...body, weeks: 13 })).statusCode).toBe(400);
+    expect((await call('POST', seriesUrl(), 'token-a', { ...body, weekdays: [0, 1, 2, 3, 4, 5, 6], weeks: 12 })).statusCode).toBe(400);
+    expect((await call('POST', seriesUrl(C_ATHLETE), 'token-a', body)).statusCode).toBe(404);
+    expect((await call('POST', seriesUrl(), null, body)).statusCode).toBe(401);
+  });
+
+  it('« celle-ci et les suivantes » ne touche pas une occurrence modifiée seule (détachée)', async () => {
+    const { series } = (await call('POST', seriesUrl(), 'token-a', body)).json();
+    const occ = await seriesRows();
+    // Modifier une seule occurrence la détache.
+    await call('PUT', `${eventsUrl()}/${occ[1].id}`, 'token-a', { name: 'Seuil (exception)' });
+    expect((await seriesRows())[1].series_detached).toBe(true);
+    icu.calls.length = 0;
+    const res = await call('PUT', `${seriesUrl()}/${series.id}?from=${at(0)}`, 'token-a', { name: 'Sweet spot 3×15', startTime: '18:00' });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ updated: 3, series: { name: 'Sweet spot 3×15', startTime: '18:00' } });
+    expect((await seriesRows()).map((r) => r.name)).toEqual(['Sweet spot 3×15', 'Seuil (exception)', 'Sweet spot 3×15', 'Sweet spot 3×15']);
+    expect(icu.calls.filter((c) => c[0] === 'update')).toHaveLength(3);
+    // Une occurrence modifiée par la série reste attachée.
+    expect((await seriesRows()).filter((r) => r.series_detached)).toHaveLength(1);
+  });
+
+  it('arrête la série : supprime les occurrences à partir du jour choisi (détachées comprises)', async () => {
+    const { series } = (await call('POST', seriesUrl(), 'token-a', body)).json();
+    const occ = await seriesRows();
+    await call('PUT', `${eventsUrl()}/${occ[2].id}`, 'token-a', { name: 'Exception' });
+    const res = await call('DELETE', `${seriesUrl()}/${series.id}?from=${at(3)}`, 'token-a');
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ removed: 3, series: { endDay: at(2) } });
+    expect((await seriesRows()).map((r) => dayOf(r.day))).toEqual([at(0)]);
+    expect((await call('GET', seriesUrl(), 'token-a')).json().series).toEqual([]);
+  });
+
+  it('ne trouve pas la série d’un autre athlète (404) et valide les ids', async () => {
+    const { series } = (await call('POST', seriesUrl(), 'token-a', body)).json();
+    await db.query(`insert into coach_athletes (coach_id, athlete_id) values ($1, $2)`, [USER_A, C_USER]);
+    expect((await call('DELETE', `${seriesUrl(C_ATHLETE)}/${series.id}`, 'token-a')).statusCode).toBe(404);
+    expect((await call('PUT', `${seriesUrl()}/pas-un-uuid`, 'token-a', { name: 'x' })).statusCode).toBe(400);
+    expect((await call('PUT', `${seriesUrl()}/${series.id}`, 'token-a', { date: at(1) })).statusCode).toBe(400);
+  });
+});
