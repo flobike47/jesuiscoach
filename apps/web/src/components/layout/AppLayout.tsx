@@ -20,7 +20,7 @@ const COACH_TABS: Tab[] = [
 
 const ATHLETE_TABS: Tab[] = [
   { to: '/', label: "Aujourd'hui", icon: Sun, end: true },
-  { to: '/plan', label: 'Plan', icon: CalendarDays },
+  { to: '/plan', label: 'Calendrier', icon: CalendarDays },
   { to: '/progres', label: 'Progrès', icon: LineChart },
 ];
 
