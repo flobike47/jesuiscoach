@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import dayjs from 'dayjs';
-import { ChevronLeft, ChevronRight, Check, Flag, Plus, X, MoreVertical } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Check, Flag, Plus, X, MoreVertical, MessageSquare } from 'lucide-react';
 import { Page, Placeholder, Segmented, Sheet, SkeletonList } from '@/components/ios';
 import { AthletePicker } from '@/components/calendar/AthletePicker';
 import { EditEventSheet, NewEventSheet } from '@/components/calendar/EventSheets';
@@ -15,14 +15,16 @@ import { useCare } from '@/hooks/useCare';
 import { useEventMutations, useGoals } from '@/hooks/useCalendarData';
 import { nextRace, raceWeekLabel } from '@/lib/raceWeeks';
 import { dayStatus, isDayOpen } from '@/lib/availability';
-import { formatRaceDistance, weekLoad, nextFreeDay, shiftWorkouts } from '@/lib/calendar';
+import { formatRaceDistance, weekLoad, nextFreeDay, plannedOf, shiftWorkouts } from '@/lib/calendar';
 import { formatDuration, formatLoad, formatHours, dayShort } from '@/lib/format';
-import { parseWorkout, workoutStats, type Sport } from '@/lib/workout';
+import { parseWorkout, workoutStats } from '@/lib/workout';
+import { byTime, eventTime, formatMinutes, isEndurance, sessionSportOf } from '@/lib/sessionType';
+import { EntryIcon } from '@/components/calendar/SessionFields';
 import { WorkoutProfile } from '@/components/workout/StructureEditor';
 import { useMediaQuery } from '@/lib/mediaQuery';
 import { setNavDirection } from '@/lib/navTransition';
 import { useActivityLink } from '@/hooks/useActivityLink';
-import { isPlainNote, isPrescribedRest, prescribedRestDays } from '@/lib/restDay';
+import { isMeeting, isPlainNote, isPrescribedRest, prescribedRestDays } from '@/lib/restDay';
 import type { AppEvent } from '@/services/calendarApi';
 
 /** Écran 6 (coach) : semaine d'un athlète de l'équipe, au choix. */
@@ -81,12 +83,14 @@ export function CalendarView({ fixed, account }: { fixed?: { id: string; title: 
       const d = weekStart.add(i, 'day');
       const key = d.format('YYYY-MM-DD');
       const onDay = (e: AppEvent) => e.start_date_local.startsWith(key);
-      const planned = events.filter((e) => e.category === 'WORKOUT' && onDay(e));
+      // Plusieurs séances un même jour : sans heure d'abord, puis par heure.
+      const planned = byTime(events.filter((e) => e.category === 'WORKOUT' && onDay(e)));
+      const meetings = byTime(events.filter((e) => isMeeting(e) && onDay(e)));
       const races = events.filter((e) => e.category?.startsWith('RACE_') && onDay(e));
       const notes = events.filter((e) => isPlainNote(e) && onDay(e));
       const rests = events.filter((e) => isPrescribedRest(e) && onDay(e));
       const done = (cal.data?.activities ?? []).filter((a) => a.start_date_local.startsWith(key) && !pairedActivities.has(String(a.id)));
-      return { d, key, planned, races, notes, rests, done };
+      return { d, key, planned, meetings, races, notes, rests, done };
     });
   }, [weekStart, events, cal.data?.activities, pairedActivities]);
 
@@ -103,11 +107,7 @@ export function CalendarView({ fixed, account }: { fixed?: { id: string; title: 
     let totalSecs = 0;
     for (const e of events) {
       if (e.category === 'WORKOUT' && inRange(e.start_date_local, from, to)) {
-        if (e.description) {
-          const steps = parseWorkout(e.description);
-          const stats = workoutStats(steps);
-          totalSecs += stats.seconds;
-        }
+        totalSecs += plannedOf(e).seconds;
       }
     }
     return totalSecs;
@@ -237,10 +237,10 @@ export function CalendarView({ fixed, account }: { fixed?: { id: string; title: 
           )}
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, margin: '16px 0' }}>
-            {days.map(({ d, key, planned, races, notes, rests, done }) => {
+            {days.map(({ d, key, planned, meetings, races, notes, rests, done }) => {
               const status = care.data ? dayStatus(key, care.data) : null;
               const isToday = key === today;
-              const hasEvents = planned.length > 0 || races.length > 0 || notes.length > 0 || rests.length > 0;
+              const hasEvents = planned.length > 0 || meetings.length > 0 || races.length > 0 || notes.length > 0 || rests.length > 0;
 
               return (
                 <div key={key} style={{ display: 'grid', gridTemplateColumns: '44px minmax(0, 1fr)', gap: 10, alignItems: 'start' }}>
@@ -279,9 +279,11 @@ export function CalendarView({ fixed, account }: { fixed?: { id: string; title: 
                     {planned.map((e, i) => {
                       const made = e.id != null && doneIds.has(String(e.id));
                       const missed = !made && key < today;
-                      const steps = e.description ? parseWorkout(e.description) : [];
+                      const sport = sessionSportOf(e.type);
+                      // Renfo, mobilité, autre : des consignes en texte, pas des paliers.
+                      const steps = e.description && isEndurance(sport) ? parseWorkout(e.description) : [];
                       const stats = workoutStats(steps);
-                      const sport = (e.type ?? 'Ride') as Sport;
+                      const time = eventTime(e);
 
                       const activityId = e.id != null ? activityByEvent[String(e.id)] : undefined;
 
@@ -302,14 +304,21 @@ export function CalendarView({ fixed, account }: { fixed?: { id: string; title: 
                               ) : (
                                 <span style={{ width: 16, height: 16, borderRadius: '50%', border: '2px solid var(--tint)', flexShrink: 0 }} aria-hidden />
                               )}
+                              {time && <span className="tabular-nums" style={{ fontSize: 12, color: 'var(--label-2)', flexShrink: 0 }}>{time}</span>}
+                              {sport !== 'Ride' ? <EntryIcon choice={sport} size={15} /> : null}
                               <span style={{ flex: 1, minWidth: 0, fontSize: 16 }}>{e.name ?? 'Séance'}</span>
-                              {stats.seconds > 0 && (
+                              {stats.seconds > 0 ? (
                                 <span style={{ fontSize: 13, color: 'var(--label-2)', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
                                   {formatDuration(stats.seconds)} · {formatLoad(stats.load)}
                                 </span>
-                              )}
+                              ) : !isEndurance(sport) && e.durationSec ? (
+                                <span style={{ fontSize: 13, color: 'var(--label-2)', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
+                                  {formatMinutes(e.durationSec)}
+                                  {e.targetRpe ? ` · effort ${e.targetRpe}` : ''}
+                                </span>
+                              ) : null}
                             </span>
-                            {steps.length > 0 && <span style={{ display: 'block', width: '100%' }}><WorkoutProfile steps={steps} sport={sport} height={22} /></span>}
+                            {steps.length > 0 && isEndurance(sport) && <span style={{ display: 'block', width: '100%' }}><WorkoutProfile steps={steps} sport={sport} height={22} /></span>}
                           </button>
                           {missed && (
                             <button
@@ -330,6 +339,26 @@ export function CalendarView({ fixed, account }: { fixed?: { id: string; title: 
                             </button>
                           )}
                         </div>
+                      );
+                    })}
+
+                    {/* Débriefings et appels avec le coach */}
+                    {meetings.map((e) => {
+                      const time = eventTime(e);
+                      return (
+                        <button
+                          type="button"
+                          className="pressable"
+                          key={`m${String(e.id)}`}
+                          aria-label={`Débriefing ${e.name ?? ''}${time ? ` à ${time}` : ''} : ouvrir`}
+                          onClick={() => setEditing({ event: e })}
+                          style={{ background: 'var(--cell)', borderRadius: 12, padding: '10px 12px', display: 'flex', alignItems: 'center', gap: 8, textAlign: 'left', color: 'inherit', minHeight: 44 }}
+                        >
+                          <MessageSquare size={16} color="var(--indigo)" aria-hidden style={{ flexShrink: 0 }} />
+                          {time && <span className="tabular-nums" style={{ fontSize: 12, color: 'var(--label-2)', flexShrink: 0 }}>{time}</span>}
+                          <span style={{ flex: 1, minWidth: 0, fontSize: 16 }}>{e.name ?? 'Débriefing'}</span>
+                          <span style={{ fontSize: 13, color: 'var(--label-2)', flexShrink: 0 }}>Débriefing</span>
+                        </button>
                       );
                     })}
 

@@ -1,5 +1,6 @@
 import type { AxiosInstance } from 'axios';
 import { createProviderClient } from './http.js';
+import { intervalsTypeOf } from '../lib/sport.js';
 import type { CalendarEventPatch, IntervalsActivity, IntervalsActivityDetail, IntervalsAthlete, IntervalsEvent, IntervalsFolder, IntervalsPowerCurves, IntervalsStream, IntervalsWellness, NewCalendarEvent, NewWorkoutEvent } from '../types.js';
 
 /**
@@ -66,8 +67,8 @@ export class IntervalsClient {
     return (
       await this.http.post(`/athlete/${encodeURIComponent(id)}/events`, {
         category: ev.category,
-        ...(ev.sport ? { type: ev.sport } : {}),
-        start_date_local: `${ev.date}T00:00:00`,
+        ...(ev.sport ? { type: intervalsTypeOf(ev.sport) } : {}),
+        start_date_local: `${ev.date}T${ev.time ?? '00:00'}:00`,
         name: ev.name,
         ...(ev.description != null ? { description: ev.description } : {}),
       })
@@ -77,10 +78,10 @@ export class IntervalsClient {
   /** Modifie un événement (seuls les champs envoyés changent, vérifié au spike). */
   async updateEvent(id: string, eventId: string, patch: CalendarEventPatch): Promise<IntervalsEvent> {
     const body: Record<string, unknown> = {};
-    if (patch.date) body.start_date_local = `${patch.date}T00:00:00`;
+    if (patch.date) body.start_date_local = `${patch.date}T${patch.time ?? '00:00'}:00`;
     if (patch.name != null) body.name = patch.name;
     if (patch.description != null) body.description = patch.description;
-    if (patch.sport) body.type = patch.sport;
+    if (patch.sport) body.type = intervalsTypeOf(patch.sport);
     if (patch.category) body.category = patch.category;
     return (await this.http.put(`/athlete/${encodeURIComponent(id)}/events/${encodeURIComponent(eventId)}`, body)).data;
   }

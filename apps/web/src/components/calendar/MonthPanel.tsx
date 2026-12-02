@@ -11,10 +11,12 @@ import { useActivityLink } from '@/hooks/useActivityLink';
 import { useEventMutations, useGoals } from '@/hooks/useCalendarData';
 import { setNavDirection } from '@/lib/navTransition';
 import { nextRace, raceSubtitle, raceWeekLabel } from '@/lib/raceWeeks';
-import { monthGrid } from '@/lib/calendar';
-import { isPrescribedRest } from '@/lib/restDay';
+import { monthGrid, plannedOf, workoutCopy } from '@/lib/calendar';
+import { isMeeting, isPrescribedRest } from '@/lib/restDay';
+import { eventTime, formatMinutes, isEndurance, sessionSportOf } from '@/lib/sessionType';
+import { EntryIcon } from './SessionFields';
 import { formatDuration, formatLoad } from '@/lib/format';
-import { parseWorkout, workoutStats, type Sport } from '@/lib/workout';
+import { parseWorkout } from '@/lib/workout';
 import type { AppEvent } from '@/services/calendarApi';
 
 type Picking = { mode: 'move' | 'copy'; event: AppEvent } | null;
@@ -70,7 +72,7 @@ export function MonthPanel({
       } else {
         await create.mutateAsync({
           athleteId,
-          body: { kind: 'workout', date: day, name: event.name ?? 'Séance', sport: (event.type as Sport | undefined) ?? 'Ride', description: event.description ?? '' },
+          body: { kind: 'workout', date: day, ...workoutCopy(event) },
         });
       }
       setSelected(day);
@@ -134,8 +136,10 @@ export function MonthPanel({
           {onDay(selected).map((e) => {
             if (isPrescribedRest(e)) return <RestCard key={String(e.id)} event={e} onEdit={restEditable ? () => onEdit(e) : undefined} />;
             const workout = e.category === 'WORKOUT';
-            const steps = workout ? parseWorkout(e.description ?? '') : [];
-            const stats = workoutStats(steps);
+            const sport = sessionSportOf(e.type);
+            const steps = workout && isEndurance(sport) ? parseWorkout(e.description ?? '') : [];
+            const stats = workout ? plannedOf(e) : { seconds: 0, load: 0 };
+            const time = eventTime(e);
             const made = e.id != null && doneIds.has(String(e.id));
             const missed = workout && !made && selected < today;
             const Icon = e.category?.startsWith('RACE_') ? Flag : made ? Check : missed ? X : Circle;
@@ -149,14 +153,17 @@ export function MonthPanel({
                   style={{ display: 'flex', alignItems: 'center', gap: 10, textAlign: 'left', minHeight: 44 }}
                 >
                   <Icon size={16} color={color} strokeWidth={2.8} aria-label={made ? 'Faite' : missed ? 'Manquée' : 'Prévue'} />
+                  {time && <span className="footnote secondary tabular-nums">{time}</span>}
+                  {workout && sport !== 'Ride' && <EntryIcon choice={sport} size={15} />}
+                  {isMeeting(e) && <EntryIcon choice="meeting" size={15} />}
                   <span style={{ flex: 1, minWidth: 0 }}>{e.name ?? 'Séance'}</span>
                   {workout && stats.seconds > 0 && (
                     <span className="footnote secondary tabular-nums">
-                      {formatDuration(stats.seconds)} · {formatLoad(stats.load)}
+                      {isEndurance(sport) ? `${formatDuration(stats.seconds)} · ${formatLoad(stats.load)}` : formatMinutes(stats.seconds)}
                     </span>
                   )}
                 </button>
-                {steps.length > 0 && <WorkoutProfile steps={steps} sport={(e.type as Sport | undefined) ?? 'Ride'} height={22} />}
+                {steps.length > 0 && isEndurance(sport) && <WorkoutProfile steps={steps} sport={sport} height={22} />}
                 {workout && e.id != null && !made && (
                   <div style={{ display: 'flex', gap: 8 }}>
                     <button type="button" className="button tinted pressable" style={{ flex: 1, minHeight: 40, fontSize: 14 }} onClick={() => setPicking({ mode: 'move', event: e })}>

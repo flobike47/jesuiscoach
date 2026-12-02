@@ -7,10 +7,14 @@ import { Cell, Segmented, Sheet } from '@/components/ios';
 import { useActivityLink } from '@/hooks/useActivityLink';
 import { useEventMutations } from '@/hooks/useCalendarData';
 import { convertForSport } from '@/lib/workoutBlocks';
-import { SPORT_LABELS, type Sport } from '@/lib/workout';
+import { eventTime, isEndurance, SESSION_SPORTS, sessionSportOf, type SessionSport } from '@/lib/sessionType';
 import type { AppEvent, EventInput, EventPatch, RacePriority } from '@/services/calendarApi';
+import { EntryTypePicker, FreeSessionFields, TimeField, type EntryChoice } from './SessionFields';
 
-const SPORTS: Sport[] = ['Ride', 'Run', 'Swim'];
+/** Passage d'un sport à l'autre : la structure suit entre sports d'endurance ; sinon le texte reste (consignes). */
+function convertDescription(text: string, from: SessionSport, to: SessionSport): string {
+  return isEndurance(from) && isEndurance(to) ? convertForSport(text, to) : text;
+}
 
 /** Les sept jours de la semaine, pour choisir une date. */
 export function DayPicker({ weekStart, value, onChange }: { weekStart: dayjs.Dayjs; value: string; onChange: (key: string) => void }) {
@@ -47,20 +51,27 @@ export function DayPicker({ weekStart, value, onChange }: { weekStart: dayjs.Day
   );
 }
 
-type EditKind = 'workout' | 'race' | 'note';
+type EditKind = 'workout' | 'race' | 'note' | 'meeting';
 
-const EDIT_TITLES: Record<EditKind, string> = { workout: 'Séance', race: 'Compétition', note: 'Note' };
+const EDIT_TITLES: Record<EditKind, string> = { workout: 'Séance', race: 'Compétition', note: 'Note', meeting: 'Débriefing' };
+const THE: Record<EditKind, string> = { workout: 'la séance', race: 'la compétition', note: 'la note', meeting: 'le débriefing' };
+const OF: Record<EditKind, string> = { workout: 'de la séance', race: 'de la compétition', note: 'de la note', meeting: 'du débriefing' };
 
-/** Séance, compétition ou note : le formulaire n'est pas le même (pas de sport ni de structure hors séance). */
+/** Séance, compétition, débriefing ou note : le formulaire n'est pas le même. */
 function editKindOf(event: AppEvent): EditKind {
   if (event.category?.startsWith('RACE_') || event.kind === 'race') return 'race';
+  if (event.kind === 'meeting') return 'meeting';
   if (event.category === 'NOTE' || event.kind === 'note') return 'note';
   return 'workout';
 }
 
+const minutesOf = (sec: number | null | undefined) => (sec ? Math.round(sec / 60) : null);
+
 /**
- * Feuille d'un événement du calendrier : nom, date, suppression ; pour une séance, sport et
- * structure ; pour une note, son texte. `activityId` : la sortie qui réalise la séance (lien).
+ * Feuille d'un événement du calendrier : nom, heure, date, suppression ; pour une
+ * séance, son type et sa structure (vélo, course, natation) ou sa durée, son effort
+ * visé et ses consignes (renfo, mobilité, autre) ; pour une note ou un débriefing,
+ * son texte. `activityId` : la sortie qui réalise la séance (lien).
  */
 export function EditEventSheet({
   athleteId,
@@ -81,20 +92,26 @@ export function EditEventSheet({
   const activityLink = useActivityLink();
   const kind = editKindOf(event);
   const current = event.start_date_local.slice(0, 10);
+  const initialSport = sessionSportOf(event.type);
+  const initialTime = eventTime(event) ?? '';
   const [name, setName] = useState(event.name ?? '');
-  const [sport, setSport] = useState<Sport>((SPORTS.find((s) => s === event.type) ?? 'Ride') as Sport);
+  const [sport, setSport] = useState<SessionSport>(initialSport);
   const [description, setDescription] = useState(event.description ?? '');
   const [date, setDate] = useState(initialDate ?? current);
+  const [time, setTime] = useState(initialTime);
+  const [minutes, setMinutes] = useState<number | null>(minutesOf(event.durationSec));
+  const [effort, setEffort] = useState<number | null>(event.targetRpe ?? null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const busy = update.isPending || remove.isPending;
   const eventId = String(event.id);
   const done = activityId ? activityLink(athleteId, activityId) : null;
 
-  const changeSport = (next: Sport) => {
-    if (next === sport) return;
-    setDescription(convertForSport(description, next));
-    setSport(next);
+  const changeSport = (next: EntryChoice) => {
+    const to = next as SessionSport;
+    if (to === sport) return;
+    setDescription(convertDescription(description, sport, to));
+    setSport(to);
   };
 
   const save = async () => {
@@ -102,8 +119,16 @@ export function EditEventSheet({
     if (!name.trim()) return setError('Le nom est requis.');
     const patch: EventPatch = {};
     if (date !== current) patch.date = date;
+    if (time !== initialTime) patch.startTime = time || null;
     if (name.trim() !== (event.name ?? '')) patch.name = name.trim();
-    if (kind === 'workout' && sport !== (event.type ?? 'Ride')) patch.sport = sport;
+    if (kind === 'workout' && sport !== initialSport) patch.sport = sport;
+    if (kind === 'workout') {
+      // Séance en paliers : la durée vient de la structure, pas de durée ni d'effort saisis.
+      const durationSec = isEndurance(sport) || minutes == null ? null : minutes * 60;
+      const targetRpe = isEndurance(sport) ? null : effort;
+      if (durationSec !== (event.durationSec ?? null)) patch.durationSec = durationSec;
+      if (targetRpe !== (event.targetRpe ?? null)) patch.targetRpe = targetRpe;
+    }
     if (kind !== 'race' && description !== (event.description ?? '')) patch.description = description;
     if (Object.keys(patch).length === 0) return onClose();
     try {
@@ -150,20 +175,35 @@ export function EditEventSheet({
           />
         </div>
       )}
-      <div className="group">
-        <input className="field" aria-label={`Nom ${kind === 'race' ? 'de la compétition' : kind === 'note' ? 'de la note' : 'de la séance'}`} value={name} onChange={(e) => setName(e.target.value)} maxLength={120} />
-      </div>
       {kind === 'workout' && (
+        <div style={{ marginBottom: 12 }}>
+          <EntryTypePicker value={sport} onChange={changeSport} choices={SESSION_SPORTS} />
+        </div>
+      )}
+      <div className="group">
+        <input className="field" aria-label={`Nom ${OF[kind]}`} value={name} onChange={(e) => setName(e.target.value)} maxLength={120} />
+      </div>
+      {kind !== 'race' && <TimeField value={time} onChange={setTime} />}
+      {kind === 'workout' && isEndurance(sport) && (
         <>
-          <h3 className="section-header">Sport</h3>
-          <Segmented<Sport> label="Sport" value={sport} onChange={changeSport} options={SPORTS.map((s) => ({ value: s, label: SPORT_LABELS[s] }))} />
           <h3 className="section-header">Structure</h3>
           <StructureEditor key={sport} description={description} sport={sport} onChange={setDescription} />
         </>
       )}
-      {kind === 'note' && (
+      {kind === 'workout' && !isEndurance(sport) && (
+        <FreeSessionFields minutes={minutes} onMinutes={setMinutes} effort={effort} onEffort={setEffort} instructions={description} onInstructions={setDescription} />
+      )}
+      {(kind === 'note' || kind === 'meeting') && (
         <div className="group" style={{ marginTop: 12 }}>
-          <input className="field" aria-label="Texte de la note" placeholder="Texte (facultatif)" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={4000} />
+          <textarea
+            className="field"
+            aria-label={kind === 'meeting' ? 'Ordre du jour' : 'Texte de la note'}
+            placeholder={kind === 'meeting' ? 'Ordre du jour, lien de visio (facultatif)' : 'Texte (facultatif)'}
+            rows={3}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            maxLength={4000}
+          />
         </div>
       )}
 
@@ -177,7 +217,7 @@ export function EditEventSheet({
 
       <div className="group" style={{ marginTop: 28 }}>
         <button type="button" className="cell" onClick={destroy} disabled={busy} style={{ color: 'var(--red)', justifyContent: 'center' }}>
-          {remove.isPending ? 'Suppression…' : confirmDelete ? 'Confirmer la suppression' : `Supprimer ${kind === 'race' ? 'la compétition' : kind === 'note' ? 'la note' : 'la séance'}`}
+          {remove.isPending ? 'Suppression…' : confirmDelete ? 'Confirmer la suppression' : `Supprimer ${THE[kind]}`}
         </button>
       </div>
       {confirmDelete && !remove.isPending && (
@@ -186,7 +226,9 @@ export function EditEventSheet({
             ? done
               ? "La séance prévue disparaîtra du calendrier ; la sortie réalisée est conservée."
               : "La séance disparaîtra du calendrier de l'athlète et de sa montre."
-            : "Elle disparaîtra du calendrier de l'athlète."}
+            : kind === 'meeting'
+              ? "Il disparaîtra du calendrier de l'athlète."
+              : "Elle disparaîtra du calendrier de l'athlète."}
         </p>
       )}
 
@@ -199,39 +241,49 @@ export function EditEventSheet({
   );
 }
 
-type NewKind = 'workout' | 'race' | 'note' | 'rest';
-
-const KIND_OPTIONS: ReadonlyArray<{ value: NewKind; label: string }> = [
-  { value: 'workout', label: 'Séance' },
-  { value: 'race', label: 'Compétition' },
-  { value: 'note', label: 'Note' },
-  { value: 'rest', label: 'Repos' },
-];
+const NEW_CHOICES: readonly EntryChoice[] = ['Ride', 'Run', 'Swim', 'Strength', 'Mobility', 'meeting', 'Other', 'race', 'rest', 'note'];
 
 /**
- * Feuille d'ajout : une séance, une compétition (A/B/C), une note ou, pour le
- * coach (`allowRest`), un repos prescrit.
+ * Feuille d'ajout (maquettes O et P) : une séance (vélo, course, natation en
+ * paliers ; renfo, mobilité, autre en durée + consignes), un débriefing, une
+ * compétition (A/B/C), une note ou, pour le coach (`allowRest`), un repos prescrit.
  */
 export function NewEventSheet({ athleteId, weekStart, defaultDay, onClose, allowRest = false }: { athleteId: string; weekStart: dayjs.Dayjs; defaultDay: dayjs.Dayjs; onClose: () => void; allowRest?: boolean }) {
   const { create } = useEventMutations();
-  const [kind, setKind] = useState<NewKind>('workout');
+  const [choice, setChoice] = useState<EntryChoice>('Ride');
   const [name, setName] = useState('');
   const [date, setDate] = useState(defaultDay.format('YYYY-MM-DD'));
-  const [sport, setSport] = useState<Sport>('Ride');
+  const [time, setTime] = useState('');
   const [description, setDescription] = useState('');
+  const [minutes, setMinutes] = useState<number | null>(null);
+  const [effort, setEffort] = useState<number | null>(null);
   const [priority, setPriority] = useState<RacePriority>('B');
   const [km, setKm] = useState<number | null>(null);
   const [goalText, setGoalText] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const isSession = (SESSION_SPORTS as readonly string[]).includes(choice);
+  const sport = isSession ? (choice as SessionSport) : null;
+
+  const pick = (next: EntryChoice) => {
+    if (next === choice) return;
+    // La structure suit d'un sport d'endurance à l'autre ; ailleurs, le texte reste tel quel.
+    if (sport && (SESSION_SPORTS as readonly string[]).includes(next)) setDescription(convertDescription(description, sport, next as SessionSport));
+    setChoice(next);
+  };
 
   const save = async () => {
     setError(null);
     // Un repos sans nom s'appelle « Repos » (le BFF le nomme).
-    if (!name.trim() && kind !== 'rest') return setError('Le nom est requis.');
+    if (!name.trim() && choice !== 'rest') return setError('Le nom est requis.');
+    const kind = sport ? 'workout' : (choice as Exclude<EntryChoice, SessionSport>);
     const body: EventInput = { kind, date, name: name.trim() };
-    if (kind === 'workout') Object.assign(body, { sport, description });
+    if (kind !== 'rest' && time) body.startTime = time;
+    if (sport) {
+      Object.assign(body, { sport, description });
+      if (!isEndurance(sport)) Object.assign(body, { durationSec: minutes ? minutes * 60 : null, targetRpe: effort });
+    }
     if (kind === 'race') Object.assign(body, { racePriority: priority, raceDistanceM: km ? Math.round(km * 1000) : null, raceGoal: goalText.trim() || null });
-    if (kind === 'note' || kind === 'rest') Object.assign(body, { description: description || null });
+    if (kind === 'note' || kind === 'rest' || kind === 'meeting') Object.assign(body, { description: description || null });
     try {
       await create.mutateAsync({ athleteId, body });
       onClose();
@@ -251,29 +303,33 @@ export function NewEventSheet({ athleteId, weekStart, defaultDay, onClose, allow
         </button>
       }
     >
-      <Segmented<NewKind> label="Type" value={kind} onChange={setKind} options={KIND_OPTIONS.filter((o) => allowRest || o.value !== 'rest').map((o) => ({ ...o }))} />
+      <EntryTypePicker value={choice} onChange={pick} choices={NEW_CHOICES.filter((c) => allowRest || c !== 'rest')} />
       <div className="group" style={{ marginTop: 12 }}>
-        <input className="field" aria-label="Nom" placeholder={kind === 'rest' ? 'Repos' : 'Nom'} value={name} onChange={(e) => setName(e.target.value)} maxLength={120} />
+        <input className="field" aria-label="Nom" placeholder={choice === 'rest' ? 'Repos' : choice === 'meeting' ? 'Ex. Bilan du bloc' : 'Nom'} value={name} onChange={(e) => setName(e.target.value)} maxLength={120} />
       </div>
+      {choice !== 'rest' && <TimeField value={time} onChange={setTime} />}
 
-      {kind === 'workout' && (
+      {sport && isEndurance(sport) && (
         <>
-          <h3 className="section-header">Sport</h3>
-          <Segmented<Sport>
-            label="Sport"
-            value={sport}
-            onChange={(next) => {
-              setDescription(convertForSport(description, next));
-              setSport(next);
-            }}
-            options={SPORTS.map((s) => ({ value: s, label: SPORT_LABELS[s] }))}
-          />
           <h3 className="section-header">Structure</h3>
           <StructureEditor key={sport} description={description} sport={sport} onChange={setDescription} />
         </>
       )}
 
-      {kind === 'race' && (
+      {sport && !isEndurance(sport) && (
+        <FreeSessionFields minutes={minutes} onMinutes={setMinutes} effort={effort} onEffort={setEffort} instructions={description} onInstructions={setDescription} />
+      )}
+
+      {choice === 'meeting' && (
+        <>
+          <div className="group" style={{ marginTop: 12 }}>
+            <textarea className="field" aria-label="Ordre du jour" placeholder="Ordre du jour, lien de visio (facultatif)" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={4000} />
+          </div>
+          <p className="section-footer">Un rendez-vous avec l'athlète : visible dans son calendrier, rien n'est envoyé à la montre.</p>
+        </>
+      )}
+
+      {choice === 'race' && (
         <>
           <h3 className="section-header">Priorité</h3>
           <Segmented<RacePriority>
@@ -295,7 +351,7 @@ export function NewEventSheet({ athleteId, weekStart, defaultDay, onClose, allow
         </>
       )}
 
-      {kind === 'rest' && (
+      {choice === 'rest' && (
         <>
           <div className="group" style={{ marginTop: 12 }}>
             <input className="field" aria-label="Consigne du repos" placeholder="Consigne (facultatif)" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={4000} />
@@ -304,7 +360,7 @@ export function NewEventSheet({ athleteId, weekStart, defaultDay, onClose, allow
         </>
       )}
 
-      {kind === 'note' && (
+      {choice === 'note' && (
         <div className="group" style={{ marginTop: 12 }}>
           <input className="field" aria-label="Texte de la note" placeholder="Texte (facultatif)" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={4000} />
         </div>

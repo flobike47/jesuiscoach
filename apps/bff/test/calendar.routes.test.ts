@@ -316,3 +316,79 @@ describe('objectifs et compétitions', () => {
     expect((await call('GET', `/api/athletes/${C_ATHLETE}/goals`, 'token-a')).statusCode).toBe(404);
   });
 });
+
+describe('calendrier : renfo, débriefing et heure (retours testeurs)', () => {
+  it('crée une séance de renfo avec heure, durée et effort visé', async () => {
+    const res = await call('POST', eventsUrl(), 'token-a', {
+      kind: 'workout',
+      sport: 'Strength',
+      date: addDays(1),
+      startTime: '18:30',
+      durationSec: 2700,
+      targetRpe: 6,
+      name: 'Renfo gainage',
+      description: '- Squat gobelet × 12',
+    });
+    expect(res.statusCode).toBe(201);
+    expect(res.json().event).toMatchObject({ category: 'WORKOUT', type: 'Strength', start_date_local: `${addDays(1)}T18:30:00`, startTime: '18:30', durationSec: 2700, targetRpe: 6, syncStatus: 'synced' });
+    expect(icu.calls).toEqual([['create', { category: 'WORKOUT', date: addDays(1), time: '18:30', name: 'Renfo gainage', description: '- Squat gobelet × 12', sport: 'Strength' }]]);
+    expect(await rows('calendar_events')).toEqual([expect.objectContaining({ sport: 'Strength', duration_sec: 2700, target_rpe: 6 })]);
+  });
+
+  it('crée un débriefing (NOTE chez Intervals.icu, sans sport ni durée), y compris par l’athlète', async () => {
+    const res = await call('POST', eventsUrl(), 'token-b', { kind: 'meeting', sport: 'Ride', date: addDays(2), startTime: '19:00', durationSec: 600, name: 'Bilan du bloc' });
+    expect(res.statusCode).toBe(201);
+    expect(res.json().event).toMatchObject({ kind: 'meeting', category: 'NOTE', startTime: '19:00', durationSec: null });
+    expect(res.json().event.type).toBeUndefined();
+    expect(icu.calls[0]).toEqual(['create', { category: 'NOTE', date: addDays(2), time: '19:00', name: 'Bilan du bloc' }]);
+  });
+
+  it('refuse une heure ou une durée invalide', async () => {
+    expect((await call('POST', eventsUrl(), 'token-a', { kind: 'workout', sport: 'Strength', date: addDays(1), startTime: '24:00', name: 'x' })).statusCode).toBe(400);
+    expect((await call('POST', eventsUrl(), 'token-a', { kind: 'workout', sport: 'Strength', date: addDays(1), durationSec: 30, name: 'x' })).statusCode).toBe(400);
+    expect((await call('POST', eventsUrl(), 'token-a', { kind: 'workout', sport: 'Yoga', date: addDays(1), name: 'x' })).statusCode).toBe(400);
+  });
+
+  it('range les séances d’un jour par heure (sans heure en premier)', async () => {
+    for (const [name, startTime] of [['Soir', '18:30'], ['Sans heure', null], ['Matin', '07:00']] as const) {
+      await call('POST', eventsUrl(), 'token-a', { kind: 'workout', sport: 'Ride', date: addDays(3), name, startTime });
+    }
+    const res = await call('GET', `${cal()}?from=${addDays(3)}&to=${addDays(3)}`, 'token-a');
+    expect(res.json().events.map((e: { name: string }) => e.name)).toEqual(['Sans heure', 'Matin', 'Soir']);
+  });
+
+  it('change l’heure seule : Intervals.icu reçoit la date et l’heure', async () => {
+    const created = (await call('POST', eventsUrl(), 'token-a', { kind: 'workout', sport: 'Run', date: addDays(4), name: 'Footing' })).json().event;
+    icu.calls.length = 0;
+    const res = await call('PUT', `${eventsUrl()}/${created.id}`, 'token-a', { startTime: '07:15' });
+    expect(res.json().event.start_date_local).toBe(`${addDays(4)}T07:15:00`);
+    expect(icu.calls).toEqual([['update', created.id, { date: addDays(4), time: '07:15' }]]);
+  });
+
+  it('importe une séance de musculation créée chez Intervals.icu et permet de la renommer', async () => {
+    icu.events.push({ id: '777', category: 'WORKOUT', type: 'WeightTraining', start_date_local: `${addDays(5)}T18:00:00`, name: 'Muscu' });
+    const read = await call('GET', `${cal()}?from=${addDays(5)}&to=${addDays(5)}`, 'token-a');
+    expect(read.json().events[0]).toMatchObject({ id: '777', type: 'Strength', startTime: '18:00', origin: 'intervals' });
+    // Avant : « sport requis pour une séance » (400), le type n'étant pas reconnu.
+    const res = await call('PUT', `${eventsUrl()}/777`, 'token-a', { name: 'Renfo haut du corps' });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().event).toMatchObject({ name: 'Renfo haut du corps', type: 'Strength', syncStatus: 'synced' });
+  });
+});
+
+describe('calendrier : séances importées avant les nouveaux types', () => {
+  it('renomme une séance restée sans sport, sans lui inventer de type chez Intervals.icu', async () => {
+    icu.events.push({ id: '888', category: 'WORKOUT', type: 'WeightTraining', start_date_local: `${addDays(6)}T00:00:00`, name: 'Muscu' });
+    await db.query(
+      `insert into calendar_events (user_id, kind, sport, day, name, origin, intervals_id, sync_status, created_by)
+       values ($1, 'workout', null, $2, 'Muscu', 'intervals', '888', 'synced', 'intervals')`,
+      [USER_B, addDays(6)],
+    );
+    const res = await call('PUT', `${eventsUrl()}/888`, 'token-a', { name: 'Renfo' });
+    expect(res.statusCode).toBe(200);
+    expect(icu.calls).toEqual([['update', '888', { name: 'Renfo' }]]);
+    // Effacer le sport d'une séance qui en a un reste refusé.
+    const ride = (await call('POST', eventsUrl(), 'token-a', { kind: 'workout', sport: 'Ride', date: addDays(6), name: 'Endu' })).json().event;
+    expect((await call('PUT', `${eventsUrl()}/${ride.id}`, 'token-a', { sport: null })).statusCode).toBe(400);
+  });
+});
