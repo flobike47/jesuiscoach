@@ -17,7 +17,7 @@ interface SmartAssignProps {
   selected: Set<string>;
   onSelected: (next: Set<string>) => void;
   /** Lots à envoyer : une description (variante, cibles ajustées) par jour. */
-  onSend: (groups: Array<{ date: string; description: string; athleteIds: string[] }>, notify: boolean) => Promise<void>;
+  onSend: (groups: Array<{ date: string; description: string; athleteIds: string[]; replaces: Record<string, string> }>, notify: boolean) => Promise<void>;
   isPending: boolean;
 }
 
@@ -280,7 +280,7 @@ export function SmartAssign({
             opacity: isPending || planningCount === 0 ? 0.5 : 1,
           }}
           disabled={isPending || planningCount === 0}
-          onClick={() => onSend(groupedSuggestions.map((g) => ({ date: g.date, description: g.description, athleteIds: g.athleteIds })), notify)}
+          onClick={() => onSend(groupedSuggestions.map((g) => ({ date: g.date, description: g.description, athleteIds: g.athleteIds, replaces: g.replaces })), notify)}
         >
           {isPending
             ? 'Planification…'

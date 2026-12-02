@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { requireUser, type AuthUser } from '../auth.js';
-import { calendarStoreFor, createEvent, readCalendar, removeEvent, resyncEvent, teamDay, teamCalendar, updateEvent } from '../calendarService.js';
+import { calendarStoreFor, createEvent, readCalendar, removeEvent, replacePlannedWorkout, resyncEvent, teamDay, teamCalendar, updateEvent } from '../calendarService.js';
 import { formatDay, validateWorkoutCheck } from '../lib/care.js';
 import { findUserByAthlete } from '../db/repo.js';
 import { pushConfigured, sendToUser } from '../push.js';
@@ -37,6 +37,8 @@ interface AssignBody {
   force?: unknown;
   /** Prévenir chaque athlète servi par une notification (appareils abonnés). */
   notify?: unknown;
+  /** Attribution intelligente : séance à remplacer, par athlète ({ athleteId: eventId }). */
+  replaces?: unknown;
 }
 
 /** Accès en lecture ou en écriture au calendrier d'un athlète : connecté, id valide, droit de voir (404 sinon). */
@@ -143,6 +145,15 @@ export async function registerCalendarRoutes(app: FastifyInstance) {
       const block = warnings.find((w) => w.level === 'block');
       if (block && !forced.has(id)) blocked.set(id, block.title);
     }
+    // Séance remplacée par athlète : ids validés, seulement pour les athlètes servis.
+    const replaces = new Map<string, string>();
+    if (body.replaces != null) {
+      if (typeof body.replaces !== 'object' || Array.isArray(body.replaces)) throw new BadRequest('replaces invalide');
+      for (const [athleteId, eventId] of Object.entries(body.replaces as Record<string, unknown>).slice(0, 50)) {
+        if (typeof eventId !== 'string' || !EVENT_ID_RE.test(eventId) || !ATHLETE_ID_RE.test(athleteId)) throw new BadRequest('replaces invalide');
+        if (targets.includes(athleteId)) replaces.set(athleteId, eventId);
+      }
+    }
     await enforceQuota(me.id, 'assignWorkout');
 
     const results = await Promise.all(
@@ -151,11 +162,22 @@ export async function registerCalendarRoutes(app: FastifyInstance) {
         if (blockedBy) return { id, ok: false as const, blocked: true as const, syncStatus: 'error' as const, error: blockedBy };
         try {
           const row = await createEvent(id, { kind: 'workout', ...workout, description: workout.description, racePriority: null, raceDistanceM: null, raceGoal: null, startTime: null, durationSec: null, targetRpe: null }, 'coach');
+          // Remplacement : seulement une fois la nouvelle séance enregistrée, jamais avant
+          // (un échec ne laisse donc pas l'athlète sans séance).
+          const ref = replaces.get(id);
+          let replaced: boolean | undefined;
+          if (ref) {
+            replaced = await replacePlannedWorkout(id, ref, workout.date).catch((err: unknown) => {
+              req.log.warn({ err, athleteId: id }, 'workouts: remplacement impossible');
+              return false;
+            });
+          }
           return {
             id,
             ok: row.syncStatus === 'synced',
             eventId: row.intervalsId ?? row.id,
             syncStatus: row.syncStatus,
+            ...(replaced !== undefined ? { replaced } : {}),
             ...(row.syncError ? { error: row.syncError } : {}),
           };
         } catch (e) {

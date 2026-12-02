@@ -84,10 +84,13 @@ export interface WorkoutSendInput extends WorkoutCheckInput {
   force: string[];
   /** Prévenir les athlètes servis par une notification. */
   notify?: boolean;
+  /** Attribution intelligente : séance à remplacer, par athlète (supprimée par le BFF après l'envoi). */
+  replaces?: Record<string, string>;
 }
 
 export interface WorkoutSendResult {
-  results: Array<{ id: string; ok: boolean; blocked?: boolean; error?: string }>;
+  /** `replaced` : présent si un remplacement était demandé ; false = la séance d'origine est restée. */
+  results: Array<{ id: string; ok: boolean; blocked?: boolean; error?: string; replaced?: boolean }>;
   /** Athlètes effectivement notifiés. */
   notified?: number;
 }

@@ -202,3 +202,16 @@ describe('route /team/calendar (mode démo)', () => {
     }
   });
 });
+
+describe('route /team/calendar : compétitions (RACE_A/B/C)', () => {
+  it('remonte la compétition A de la démo dans le planning équipe', async () => {
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    const raceDay = new Date(Date.parse(`${today}T12:00:00Z`) + 42 * 86_400_000).toISOString().slice(0, 10);
+    // Le calendrier de demo-1 (et sa compétition) se crée à la première lecture.
+    await app.inject({ method: 'GET', url: `/api/athletes/demo-1/calendar?from=${today}&to=${today}`, headers: auth('token-a') });
+    const res = await app.inject({ method: 'GET', url: `/api/team/calendar?from=${raceDay}&to=${raceDay}`, headers: auth('token-a') });
+    expect(res.statusCode).toBe(200);
+    const athlete = res.json().athletes.find((a: { id: string }) => a.id === 'demo-1');
+    expect(athlete.days[0].races).toEqual([expect.objectContaining({ name: 'Grand Fond de démo', priority: 'A' })]);
+  });
+});
