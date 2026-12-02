@@ -61,6 +61,12 @@ export function WorkoutComposer({ draft, onClose }: { draft: Draft; onClose: () 
   /** Description « standard » : les variantes en dérivent. */
   const [base, setBase] = useState(draft.description);
   const [variant, setVariant] = useState<Variant>('standard');
+  /**
+   * Version du texte imposée de l'extérieur (une ligne, variante, sport) : seule
+   * elle recrée l'éditeur de structure. Les modifications faites dans l'éditeur
+   * ne la changent pas, sinon blocs ouverts, focus et mode seraient perdus.
+   */
+  const [rev, setRev] = useState(0);
   const quickParsed = useMemo(() => (quick.trim() ? parseQuick(quick) : null), [quick]);
   const effectiveDescription = description;
 
@@ -68,6 +74,7 @@ export function WorkoutComposer({ draft, onClose }: { draft: Draft; onClose: () 
     setQuick(value);
     const r = parseQuick(value);
     if (!r.text) return;
+    setRev((n) => n + 1);
     setBase(r.text);
     setDescription(r.text);
     setVariant('standard');
@@ -75,6 +82,7 @@ export function WorkoutComposer({ draft, onClose }: { draft: Draft; onClose: () 
   };
   const applyVariant = (v: Variant) => {
     setVariant(v);
+    setRev((n) => n + 1);
     setDescription(v === 'standard' ? base : variantOf(base, v));
   };
   const onStructure = (text: string) => {
@@ -119,6 +127,7 @@ export function WorkoutComposer({ draft, onClose }: { draft: Draft; onClose: () 
 
   const changeSport = (next: Sport) => {
     if (next === sport) return;
+    setRev((n) => n + 1);
     setDescription(convertForSport(description, next));
     setSport(next);
   };
@@ -402,7 +411,7 @@ export function WorkoutComposer({ draft, onClose }: { draft: Draft; onClose: () 
       <p className="section-footer">À l’attribution, chaque athlète peut recevoir la variante adaptée à sa forme.</p>
 
       <h3 className="section-header">Structure</h3>
-      <StructureEditor key={`${sport}-${base.length}-${variant}`} description={description} sport={sport} onChange={onStructure} />
+      <StructureEditor key={`${sport}-${rev}`} description={description} sport={sport} onChange={onStructure} />
 
       {message && (
         <p role={message.ok ? 'status' : 'alert'} className="footnote" style={{ color: message.ok ? 'var(--green)' : 'var(--red)', margin: '12px 4px 0' }}>
