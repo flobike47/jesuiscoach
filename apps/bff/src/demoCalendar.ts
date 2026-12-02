@@ -123,7 +123,7 @@ async function seed(store: CalendarStore, athleteId: string): Promise<void> {
       durationSec: 45 * 60,
       targetRpe: 6,
       name: 'Renfo gainage + jambes',
-      description: '3 tours, 1 min de récup entre les tours :\n• Squat gobelet × 12\n• Fentes marchées × 10 par jambe\n• Pont fessier × 15\n• Gainage 45 s face, 30 s chaque côté',
+      description: '3 tours, 1 min de récup entre les tours :\n- Squat gobelet × 12\n- Fentes marchées × 10 par jambe\n- Pont fessier × 15\n- Gainage 45 s face, 30 s chaque côté',
       racePriority: null,
       raceDistanceM: null,
       raceGoal: null,

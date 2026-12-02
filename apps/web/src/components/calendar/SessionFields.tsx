@@ -113,7 +113,7 @@ export function TimeField({ value, onChange }: { value: string; onChange: (v: st
   );
 }
 
-/** Effort ressenti visé, de 1 à 10 (deux lignes de cinq : cibles ≥ 44 px) ; un second toucher sur la valeur choisie l'efface. */
+/** Effort ressenti visé, de 1 à 10 ; un second toucher sur la valeur choisie l'efface. */
 export function EffortPicker({ value, onChange }: { value: number | null; onChange: (v: number | null) => void }) {
   return (
     <>
@@ -121,7 +121,7 @@ export function EffortPicker({ value, onChange }: { value: number | null; onChan
         <span>Effort visé</span>
         <span style={{ textTransform: 'none' }}>{value ? `${value} · ${EFFORT_LABELS[value]}` : 'facultatif'}</span>
       </h3>
-      <div role="radiogroup" aria-label="Effort ressenti visé, de 1 à 10" style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 3, padding: 3, borderRadius: 10, background: 'var(--fill)' }}>
+      <div role="radiogroup" aria-label="Effort ressenti visé, de 1 à 10" style={{ display: 'grid', gridTemplateColumns: 'repeat(10, minmax(0, 1fr))', gap: 3, padding: 3, borderRadius: 10, background: 'var(--fill)' }}>
         {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => {
           const on = n === value;
           return (
@@ -171,7 +171,7 @@ export function FreeSessionFields({
         <textarea
           className="field"
           aria-label="Consignes de la séance"
-          placeholder={'Exercices, séries, répétitions, récupération…\nEx. 3 tours :\n• Squat × 12\n• Fentes × 10 par jambe\n• Gainage 45 s'}
+          placeholder={'Exercices, séries, répétitions, récupération…\nEx. 3 tours : squat × 12, fentes × 10 par jambe, gainage 45 s'}
           rows={7}
           value={instructions}
           onChange={(e) => onInstructions(e.target.value)}
