@@ -168,3 +168,17 @@ describe('séances récurrentes (retours testeurs)', () => {
     expect(seriesUpdate).not.toHaveBeenCalled();
   });
 });
+
+describe('athlète : séance prévue par son coach (retours testeurs)', () => {
+  it('se reporte, mais ne se modifie ni ne se supprime', async () => {
+    const event: AppEvent = { id: 'e9', kind: 'workout', category: 'WORKOUT', type: 'Ride', name: 'Seuil 2×20', createdBy: 'coach', description: '- 20m 95%', start_date_local: `${today}T00:00:00` };
+    renderPage(<EditEventSheet athleteId="a1" event={event} weekStart={dayjs()} onClose={vi.fn()} locked />);
+    expect(screen.getByText(/Prévue par ton coach/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Nom de la séance')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Supprimer/ })).not.toBeInTheDocument();
+    const other = dayjs().add(1, 'day');
+    fireEvent.change(screen.getByLabelText('Autre date'), { target: { value: other.format('YYYY-MM-DD') } });
+    fireEvent.click(screen.getByRole('button', { name: 'OK' }));
+    await waitFor(() => expect(update).toHaveBeenCalledWith({ athleteId: 'a1', eventId: 'e9', body: { date: other.format('YYYY-MM-DD') } }));
+  });
+});

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { calendarApi, type EventInput, type EventPatch, type GoalInput, type SeriesInput, type SeriesPatch } from '@/services/calendarApi';
+import { calendarApi, type EventInput, type EventPatch, type GoalInput, type RestRangeInput, type SeriesInput, type SeriesPatch } from '@/services/calendarApi';
 
 /** Données du calendrier, de la vue « Aujourd'hui » et des objectifs (BFF : routes/calendar.ts). */
 
@@ -53,6 +53,22 @@ export function useSeriesMutations() {
   });
   const stop = useMutation({ mutationFn: (v: { athleteId: string; seriesId: string; from: string }) => calendarApi.stopSeries(v.athleteId, v.seriesId, v.from), onSettled: refresh });
   return { create, update, stop };
+}
+
+/** Séries en cours de l'équipe (coach). */
+export const useTeamSeries = (enabled = true) => useQuery({ queryKey: ['series', 'team'], queryFn: calendarApi.teamSeries, enabled });
+
+/** Repos prescrit sur une période (coach). */
+export function useRestRange() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { athleteId: string; body: RestRangeInput }) => calendarApi.restRange(v.athleteId, v.body),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ['calendar'] });
+      qc.invalidateQueries({ queryKey: ['team-calendar'] });
+      qc.invalidateQueries({ queryKey: ['team-today'] });
+    },
+  });
 }
 
 export function useGoalMutations() {

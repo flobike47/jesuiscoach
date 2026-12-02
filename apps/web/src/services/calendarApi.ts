@@ -28,6 +28,8 @@ export interface AppEvent extends PlannedEvent {
   raceDistanceM?: number | null;
   raceGoal?: string | null;
   origin?: 'app' | 'intervals';
+  /** Qui l'a créé : une séance du coach se reporte, mais l'athlète ne la modifie ni ne la supprime. */
+  createdBy?: 'athlete' | 'coach' | 'intervals';
   syncStatus?: SyncStatus;
   syncError?: string | null;
   /** Vue « Aujourd'hui » du coach : la séance est réalisée (appariée à une sortie). */
@@ -70,6 +72,20 @@ export interface SeriesCreated {
 }
 
 export type SeriesPatch = Omit<EventPatch, 'date'>;
+
+/** Série de l'équipe (onglet Récurrences du coach). */
+export interface TeamSeries extends Series {
+  athleteId: string;
+  athleteName: string;
+}
+
+export interface RestRangeInput {
+  from: string;
+  to: string;
+  reason?: string | null;
+  /** Retirer les séances prévues (non faites) de la période. */
+  replace: boolean;
+}
 
 export interface EventInput {
   kind: EventKind;
@@ -142,6 +158,10 @@ export const calendarApi = {
   /** Arrête la série à partir de `from` (occurrences à venir supprimées). */
   stopSeries: (athleteId: string, seriesId: string, from: string) =>
     del<{ removed: number; errors: Array<{ day: string; error: string }> }>(`${base(athleteId)}/series/${encodeURIComponent(seriesId)}?from=${from}`),
+
+  teamSeries: () => get<{ series: TeamSeries[] }>('/team/series'),
+  restRange: (athleteId: string, body: RestRangeInput) =>
+    post<{ created: number; removed: number; errors: Array<{ day: string; error: string }> }>(`${base(athleteId)}/rest-range`, body),
 
   teamToday: (date: string) => get<{ date: string; athletes: TeamDayAthlete[] }>('/team/today', { date }),
 

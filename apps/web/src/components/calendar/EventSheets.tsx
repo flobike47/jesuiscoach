@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import dayjs from 'dayjs';
 import { NumberStepper } from '@/components/common/NumberStepper';
-import { StructureEditor } from '@/components/workout/StructureEditor';
-import { CheckCircle2 } from 'lucide-react';
+import { StructureEditor, WorkoutSummary } from '@/components/workout/StructureEditor';
+import { CheckCircle2, Lock } from 'lucide-react';
 import { Cell, Segmented, Sheet } from '@/components/ios';
 import { useActivityLink } from '@/hooks/useActivityLink';
 import { useEventMutations, useSeriesMutations } from '@/hooks/useCalendarData';
@@ -83,6 +83,7 @@ export function EditEventSheet({
   onClose,
   initialDate,
   activityId,
+  locked = false,
 }: {
   athleteId: string;
   event: AppEvent;
@@ -90,6 +91,8 @@ export function EditEventSheet({
   onClose: () => void;
   initialDate?: string;
   activityId?: string | null;
+  /** Séance prévue par le coach, vue par l'athlète : il peut la reporter, pas la modifier ni la supprimer. */
+  locked?: boolean;
 }) {
   const { update, remove } = useEventMutations();
   const series = useSeriesMutations();
@@ -125,6 +128,17 @@ export function EditEventSheet({
     if (!name.trim()) return setError('Le nom est requis.');
     const patch: EventPatch = {};
     if (date !== current) patch.date = date;
+    if (locked) {
+      // Seul le report est permis (le BFF refuse tout autre changement : 403).
+      if (!patch.date) return onClose();
+      try {
+        await update.mutateAsync({ athleteId, eventId, body: patch });
+        onClose();
+      } catch (e) {
+        setError((e as Error).message);
+      }
+      return;
+    }
     if (time !== initialTime) patch.startTime = time || null;
     if (name.trim() !== (event.name ?? '')) patch.name = name.trim();
     if (kind === 'workout' && sport !== initialSport) patch.sport = sport;
@@ -225,25 +239,46 @@ export function EditEventSheet({
           />
         </div>
       )}
-      {kind === 'workout' && (
+      {locked && (
+        <>
+          <p className="footnote secondary" style={{ display: 'flex', alignItems: 'center', gap: 6, margin: '0 4px 10px' }}>
+            <Lock size={13} aria-hidden /> Prévue par ton coach : tu peux la reporter, pas la modifier.
+          </p>
+          <div className="group" style={{ padding: '12px 16px' }}>
+            <div className="headline">{event.name ?? 'Séance'}</div>
+            {initialTime && <div className="footnote secondary">{initialTime}</div>}
+          </div>
+          {kind === 'workout' && isEndurance(sport) && event.description && (
+            <div style={{ marginTop: 12 }}>
+              <WorkoutSummary description={event.description} sport={sport} />
+            </div>
+          )}
+          {(!(kind === 'workout' && isEndurance(sport)) || !event.description) && event.description && (
+            <p style={{ whiteSpace: 'pre-wrap', margin: '12px 4px 0', fontSize: 15 }}>{event.description}</p>
+          )}
+        </>
+      )}
+      {!locked && kind === 'workout' && (
         <div style={{ marginBottom: 12 }}>
           <EntryTypePicker value={sport} onChange={changeSport} choices={SESSION_SPORTS} />
         </div>
       )}
-      <div className="group">
-        <input className="field" aria-label={`Nom ${OF[kind]}`} value={name} onChange={(e) => setName(e.target.value)} maxLength={120} />
-      </div>
-      {kind !== 'race' && <TimeField value={time} onChange={setTime} />}
-      {kind === 'workout' && isEndurance(sport) && (
+      {!locked && (
+        <div className="group">
+          <input className="field" aria-label={`Nom ${OF[kind]}`} value={name} onChange={(e) => setName(e.target.value)} maxLength={120} />
+        </div>
+      )}
+      {!locked && kind !== 'race' && <TimeField value={time} onChange={setTime} />}
+      {!locked && kind === 'workout' && isEndurance(sport) && (
         <>
           <h3 className="section-header">Structure</h3>
           <StructureEditor key={sport} description={description} sport={sport} onChange={setDescription} />
         </>
       )}
-      {kind === 'workout' && !isEndurance(sport) && (
+      {!locked && kind === 'workout' && !isEndurance(sport) && (
         <FreeSessionFields minutes={minutes} onMinutes={setMinutes} effort={effort} onEffort={setEffort} instructions={description} onInstructions={setDescription} />
       )}
-      {(kind === 'note' || kind === 'meeting') && (
+      {!locked && (kind === 'note' || kind === 'meeting') && (
         <div className="group" style={{ marginTop: 12 }}>
           <textarea
             className="field"
@@ -265,11 +300,13 @@ export function EditEventSheet({
           : 'Le calendrier est mis à jour dans Intervals.icu.'}
       </p>
 
-      <div className="group" style={{ marginTop: 28 }}>
-        <button type="button" className="cell" onClick={destroy} disabled={busy} style={{ color: 'var(--red)', justifyContent: 'center' }}>
-          {remove.isPending ? 'Suppression…' : confirmDelete ? 'Confirmer la suppression' : `Supprimer ${THE[kind]}`}
-        </button>
-      </div>
+      {!locked && (
+        <div className="group" style={{ marginTop: 28 }}>
+          <button type="button" className="cell" onClick={destroy} disabled={busy} style={{ color: 'var(--red)', justifyContent: 'center' }}>
+            {remove.isPending ? 'Suppression…' : confirmDelete ? 'Confirmer la suppression' : `Supprimer ${THE[kind]}`}
+          </button>
+        </div>
+      )}
       {confirmDelete && !remove.isPending && (
         <p className="section-footer">
           {kind === 'workout'

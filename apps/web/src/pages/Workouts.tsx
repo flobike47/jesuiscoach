@@ -1,11 +1,16 @@
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import dayjs from 'dayjs';
 import { Activity, Bike, CalendarRange, Footprints, Repeat, Search, Sparkles, Star, Type, BarChart3, Waves } from 'lucide-react';
 import { SwipeRow } from '@/components/common/SwipeRow';
 import { FromActivitySheet } from '@/components/workout/FromActivitySheet';
 import { useGroups, useTeamCalendar } from '@/hooks/useTeamPlanning';
 import { suggestForWeek } from '@/lib/suggestWeek';
-import { Cell, Page, Section } from '@/components/ios';
+import { Cell, Page, Section, Segmented } from '@/components/ios';
+import { useSeriesMutations, useTeamSeries } from '@/hooks/useCalendarData';
+import { SESSION_SPORT_LABELS } from '@/lib/sessionType';
+import { WEEKDAY_NAMES } from '@/lib/recurrence';
+import type { TeamSeries } from '@/services/calendarApi';
 import { PlanSheet } from '@/components/workout/PlanSheet';
 import { RecurringSheet } from '@/components/workout/RecurringSheet';
 import { WorkoutComposer } from '@/components/workout/WorkoutComposer';
@@ -54,8 +59,84 @@ function statsLine(description: string): string {
 
 const sent = (n: number) => (n > 0 ? ` · envoyée ${n} fois` : '');
 
-/** Écran « Séances » : chercher, filtrer, créer, retrouver ses favoris, et les plans. */
+type Tab = 'seances' | 'programmes' | 'recurrences';
+
+/** « mar., jeu. · jusqu'au 24 déc. · 4 à venir » */
+function seriesLine(s: TeamSeries): string {
+  const days = s.weekdays.map((d) => `${WEEKDAY_NAMES[d].slice(0, 3)}.`).join(', ');
+  const kind = s.kind === 'meeting' ? 'Débriefing' : s.sport ? SESSION_SPORT_LABELS[s.sport] : 'Séance';
+  return [kind, days, s.startTime, `jusqu’au ${dayjs(s.endDay).format('D MMM')}`, s.remaining != null ? `${s.remaining} à venir` : null].filter(Boolean).join(' · ');
+}
+
+/** Séries en cours de l'équipe (maquette V) : voir, arrêter, en créer une. */
+function SeriesList({ onNew }: { onNew: () => void }) {
+  const series = useTeamSeries();
+  const { stop } = useSeriesMutations();
+  const [confirm, setConfirm] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const list = series.data?.series ?? [];
+  const today = dayjs().format('YYYY-MM-DD');
+
+  const doStop = async (s: TeamSeries) => {
+    if (confirm !== s.id) return setConfirm(s.id);
+    setConfirm(null);
+    setError(null);
+    try {
+      const res = await stop.mutateAsync({ athleteId: s.athleteId, seriesId: s.id, from: today });
+      if (res.errors.length) setError(`${s.name} : ${res.errors.length} séance(s) non retirée(s) chez Intervals.icu.`);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
+  return (
+    <>
+      <Section
+        header={`En cours${list.length ? ` · ${list.length}` : ''}`}
+        footer={series.isLoading ? 'Chargement…' : list.length === 0 ? 'Aucune série en cours. Une séance répétée (« Répéter » à l’ajout, ou ci-dessous) apparaît ici.' : 'Arrêter retire les séances à venir de la série ; celles déjà faites restent.'}
+      >
+        {list.map((s) => (
+          <div key={s.id} className="cell" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <Repeat size={18} color="var(--tint)" aria-hidden style={{ flex: 'none' }} />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div className="cell-title">
+                {s.name} <span className="secondary">· {s.athleteName}</span>
+              </div>
+              <div className="cell-subtitle">{seriesLine(s)}</div>
+            </div>
+            <button type="button" onClick={() => doStop(s)} disabled={stop.isPending} style={{ color: 'var(--red)', minHeight: 44, fontSize: 15, flex: 'none' }}>
+              {confirm === s.id ? 'Confirmer' : 'Arrêter'}
+            </button>
+          </div>
+        ))}
+        <Cell
+          onClick={onNew}
+          inset={52}
+          leading={<Repeat size={20} color="var(--tint)" aria-hidden />}
+          title={<span style={{ color: 'var(--tint)' }}>Nouvelle récurrence</span>}
+          subtitle="La même séance certains jours, pour un ou plusieurs athlètes, 12 semaines au plus"
+        />
+      </Section>
+      {error && (
+        <p role="alert" className="footnote" style={{ color: 'var(--red)', margin: '8px 4px 0' }}>
+          {error}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** Écran « Séances » (maquette V) : la bibliothèque de séances, les programmes et les récurrences en cours. */
 export default function Workouts() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab: Tab = (['programmes', 'recurrences'] as const).find((t) => t === searchParams.get('onglet')) ?? 'seances';
+  const setTab = (t: Tab) =>
+    setSearchParams((p) => {
+      const next = Object.fromEntries(p);
+      if (t === 'seances') delete next.onglet;
+      else next.onglet = t;
+      return next;
+    });
   const [sport, setSport] = useState<Sport>('Ride');
   const [search, setSearch] = useState('');
   const [kind, setKind] = useState<WorkoutKind | null>(null);
@@ -96,155 +177,169 @@ export default function Workouts() {
 
   return (
     <Page title="Séances" account>
-      <label className="search-field">
-        <Search size={17} color="var(--label-2)" aria-hidden />
-        <input type="search" aria-label="Rechercher une séance" placeholder="« seuil », « sprints », « récup »" value={search} onChange={(e) => setSearch(e.target.value)} />
-      </label>
-
-      <div className="chips" role="group" aria-label="Sport">
-        {(['Ride', 'Run', 'Swim'] as const).map((s) => {
-          const Icon = SPORT_ICONS[s];
-          return (
-            <button key={s} type="button" className={sport === s ? 'chip active' : 'chip'} aria-pressed={sport === s} onClick={() => (setSport(s), setKind(null))}>
-              <Icon size={16} aria-hidden />
-              {SPORT_LABELS[s]}
-            </button>
-          );
-        })}
-      </div>
-      {kinds.length > 1 && (
-        <div className="chips" role="group" aria-label="Type de séance">
-          <button type="button" className={kind == null ? 'chip active' : 'chip'} aria-pressed={kind == null} onClick={() => setKind(null)}>
-            Toutes
-          </button>
-          {kinds.map((k) => (
-            <button key={k} type="button" className={kind === k ? 'chip active' : 'chip'} aria-pressed={kind === k} onClick={() => setKind(kind === k ? null : k)}>
-              {kindLabel(k)}
-            </button>
-          ))}
-        </div>
-      )}
-
-      <h2 className="section-header">Créer</h2>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
-        <button type="button" className="card pressable create-card" onClick={() => create(true)}>
-          <Type size={22} color="var(--blue)" aria-hidden />
-          <b>En une ligne</b>
-          <span className="footnote secondary">« 3x12 SS r4 »</span>
-        </button>
-        <button type="button" className="card pressable create-card" onClick={() => create(false)}>
-          <BarChart3 size={22} color="var(--yellow)" aria-hidden />
-          <b>En blocs</b>
-          <span className="footnote secondary">palier par palier</span>
-        </button>
-        <button type="button" className="card pressable create-card" onClick={() => setFromActivity(true)}>
-          <Activity size={22} color="var(--green)" aria-hidden />
-          <b>D’une sortie</b>
-          <span className="footnote secondary">ses intervalles</span>
-        </button>
-      </div>
-
-      {suggestion && suggested && (
-        <>
-          <h2 className="section-header">Suggéré cette semaine</h2>
-          <div className="card" style={{ display: 'grid', gap: 10 }}>
-            <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-              <Sparkles size={20} color="var(--purple)" aria-hidden style={{ flex: 'none', marginTop: 2 }} />
-              <p style={{ margin: 0, fontSize: 15, lineHeight: 1.4 }}>{suggestion.message}</p>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, background: 'var(--fill)', borderRadius: 12, padding: '10px 12px' }}>
-              <span style={{ width: 90, flex: 'none' }}>
-                <WorkoutProfile steps={parseWorkout(suggested.description)} sport={suggested.sport} height={26} />
-              </span>
-              <span style={{ flex: 1, minWidth: 0 }}>
-                <b style={{ display: 'block', fontSize: 15 }}>{suggested.name}</b>
-                <span className="footnote secondary tabular-nums">{statsLine(suggested.description)}</span>
-              </span>
-              <button type="button" onClick={() => open(suggested, true, suggestion.athleteIds)} style={{ color: 'var(--tint)', fontWeight: 600, minHeight: 44 }}>
-                Planifier
-              </button>
-            </div>
-          </div>
-        </>
-      )}
-
-      {favorites.length > 0 && (
-        <>
-          <h2 className="section-header">Favoris</h2>
-          <div className="scroller">
-            {favorites.map((e) => (
-              <button key={e.key} type="button" className="card pressable fav-card" onClick={() => open(e)}>
-                <WorkoutProfile steps={parseWorkout(e.description)} sport={e.sport} height={26} />
-                <b>{e.name}</b>
-                <span className="footnote secondary tabular-nums">
-                  {formatDuration(workoutStats(parseWorkout(e.description)).seconds)}
-                  {sent(e.saved?.sentCount ?? 0)}
-                </span>
-              </button>
-            ))}
-          </div>
-        </>
-      )}
-
-      <Section header={kind ? kindLabel(kind) : 'Toutes'} footer={visible.length === 0 ? 'Aucune séance pour ce filtre.' : 'Les % sont relatifs à la FTP, à la FC seuil ou à l’allure seuil de chaque athlète.'}>
-        {visible.map((e, i) => (
-          <SwipeRow key={e.key} actionLabel="Planifier" onAction={() => open(e, true)}>
-          <div className="cell" style={{ padding: 0, borderTop: i ? '0.5px solid var(--separator)' : undefined }}>
-            <button type="button" onClick={() => open(e)} style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0 10px 16px', textAlign: 'left' }}>
-              <span style={{ width: 56, flex: 'none' }}>
-                <WorkoutProfile steps={parseWorkout(e.description)} sport={e.sport} height={22} />
-              </span>
-              <span style={{ flex: 1, minWidth: 0 }}>
-                <span className="cell-title" style={{ display: 'block' }}>{e.name}</span>
-                <span className="cell-subtitle tabular-nums" style={{ display: 'block' }}>
-                  {statsLine(e.description)}
-                  {e.saved ? sent(e.saved.sentCount) : e.source ? ` · ${e.source}` : ''}
-                </span>
-              </span>
-            </button>
-            {e.saved ? (
-              <button
-                type="button"
-                aria-label={e.saved.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
-                aria-pressed={e.saved.favorite}
-                onClick={() => toggleFav.mutate({ id: e.saved!.id, favorite: !e.saved!.favorite })}
-                style={{ minWidth: 44, minHeight: 44, display: 'grid', placeItems: 'center', marginRight: 6 }}
-              >
-                <Star size={20} fill={e.saved.favorite ? 'var(--orange)' : 'none'} color={e.saved.favorite ? 'var(--orange)' : 'var(--label-3)'} aria-hidden />
-              </button>
-            ) : (
-              <span style={{ width: 16 }} />
-            )}
-          </div>
-          </SwipeRow>
-        ))}
-      </Section>
-      {library.isError && <p className="section-footer">Bibliothèque Intervals.icu indisponible pour le moment.</p>}
-
-      <Section header="Programmes" footer="Une suite de séances sur plusieurs semaines, envoyée d’un coup dans le calendrier des athlètes.">
-        {(plans.data?.plans ?? []).map((p) => {
-          const weeks = Math.floor(Math.max(0, ...p.workouts.map((w) => w.day)) / 7) + 1;
-          return (
-            <Cell
-              key={p.id}
-              inset={52}
-              leading={<CalendarRange size={20} color="var(--purple)" aria-hidden />}
-              title={p.name}
-              subtitle={`${p.workouts.length} séance${p.workouts.length > 1 ? 's' : ''} · ${weeks} semaine${weeks > 1 ? 's' : ''}`}
-              onClick={() => setPlanOpen({ plan: p })}
-              chevron
-            />
-          );
-        })}
-        <Cell onClick={() => setPlanOpen({ plan: null })} title={<span style={{ color: 'var(--tint)' }}>Créer un programme</span>} />
-        <Cell
-          onClick={() => setRecurring(true)}
-          inset={52}
-          leading={<Repeat size={20} color="var(--tint)" aria-hidden />}
-          title={<span style={{ color: 'var(--tint)' }}>Programmer une séance récurrente</span>}
-          subtitle="La sortie club tous les mardis, pendant 12 semaines au plus"
+      <div style={{ marginBottom: 12 }}>
+        <Segmented<Tab>
+          label="Bibliothèque"
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: 'seances', label: 'Séances' },
+            { value: 'programmes', label: 'Programmes' },
+            { value: 'recurrences', label: 'Récurrences' },
+          ]}
         />
-      </Section>
+      </div>
+
+      {tab === 'seances' && (
+        <>
+          <label className="search-field">
+            <Search size={17} color="var(--label-2)" aria-hidden />
+            <input type="search" aria-label="Rechercher une séance" placeholder="« seuil », « sprints », « récup »" value={search} onChange={(e) => setSearch(e.target.value)} />
+          </label>
+
+          <div className="chips" role="group" aria-label="Sport">
+            {(['Ride', 'Run', 'Swim'] as const).map((s) => {
+              const Icon = SPORT_ICONS[s];
+              return (
+                <button key={s} type="button" className={sport === s ? 'chip active' : 'chip'} aria-pressed={sport === s} onClick={() => (setSport(s), setKind(null))}>
+                  <Icon size={16} aria-hidden />
+                  {SPORT_LABELS[s]}
+                </button>
+              );
+            })}
+          </div>
+          {kinds.length > 1 && (
+            <div className="chips" role="group" aria-label="Type de séance">
+              <button type="button" className={kind == null ? 'chip active' : 'chip'} aria-pressed={kind == null} onClick={() => setKind(null)}>
+                Toutes
+              </button>
+              {kinds.map((k) => (
+                <button key={k} type="button" className={kind === k ? 'chip active' : 'chip'} aria-pressed={kind === k} onClick={() => setKind(kind === k ? null : k)}>
+                  {kindLabel(k)}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <h2 className="section-header">Créer</h2>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
+            <button type="button" className="card pressable create-card" onClick={() => create(true)}>
+              <Type size={22} color="var(--blue)" aria-hidden />
+              <b>En une ligne</b>
+              <span className="footnote secondary">« 3x12 SS r4 »</span>
+            </button>
+            <button type="button" className="card pressable create-card" onClick={() => create(false)}>
+              <BarChart3 size={22} color="var(--yellow)" aria-hidden />
+              <b>En blocs</b>
+              <span className="footnote secondary">palier par palier</span>
+            </button>
+            <button type="button" className="card pressable create-card" onClick={() => setFromActivity(true)}>
+              <Activity size={22} color="var(--green)" aria-hidden />
+              <b>D’une sortie</b>
+              <span className="footnote secondary">ses intervalles</span>
+            </button>
+          </div>
+
+          {suggestion && suggested && (
+            <>
+              <h2 className="section-header">Suggéré cette semaine</h2>
+              <div className="card" style={{ display: 'grid', gap: 10 }}>
+                <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+                  <Sparkles size={20} color="var(--purple)" aria-hidden style={{ flex: 'none', marginTop: 2 }} />
+                  <p style={{ margin: 0, fontSize: 15, lineHeight: 1.4 }}>{suggestion.message}</p>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, background: 'var(--fill)', borderRadius: 12, padding: '10px 12px' }}>
+                  <span style={{ width: 90, flex: 'none' }}>
+                    <WorkoutProfile steps={parseWorkout(suggested.description)} sport={suggested.sport} height={26} />
+                  </span>
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <b style={{ display: 'block', fontSize: 15 }}>{suggested.name}</b>
+                    <span className="footnote secondary tabular-nums">{statsLine(suggested.description)}</span>
+                  </span>
+                  <button type="button" onClick={() => open(suggested, true, suggestion.athleteIds)} style={{ color: 'var(--tint)', fontWeight: 600, minHeight: 44 }}>
+                    Planifier
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
+
+          {favorites.length > 0 && (
+            <>
+              <h2 className="section-header">Favoris</h2>
+              <div className="scroller">
+                {favorites.map((e) => (
+                  <button key={e.key} type="button" className="card pressable fav-card" onClick={() => open(e)}>
+                    <WorkoutProfile steps={parseWorkout(e.description)} sport={e.sport} height={26} />
+                    <b>{e.name}</b>
+                    <span className="footnote secondary tabular-nums">
+                      {formatDuration(workoutStats(parseWorkout(e.description)).seconds)}
+                      {sent(e.saved?.sentCount ?? 0)}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+
+          <Section header={kind ? kindLabel(kind) : 'Toutes'} footer={visible.length === 0 ? 'Aucune séance pour ce filtre.' : 'Les % sont relatifs à la FTP, à la FC seuil ou à l’allure seuil de chaque athlète.'}>
+            {visible.map((e, i) => (
+              <SwipeRow key={e.key} actionLabel="Planifier" onAction={() => open(e, true)}>
+              <div className="cell" style={{ padding: 0, borderTop: i ? '0.5px solid var(--separator)' : undefined }}>
+                <button type="button" onClick={() => open(e)} style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0 10px 16px', textAlign: 'left' }}>
+                  <span style={{ width: 56, flex: 'none' }}>
+                    <WorkoutProfile steps={parseWorkout(e.description)} sport={e.sport} height={22} />
+                  </span>
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <span className="cell-title" style={{ display: 'block' }}>{e.name}</span>
+                    <span className="cell-subtitle tabular-nums" style={{ display: 'block' }}>
+                      {statsLine(e.description)}
+                      {e.saved ? sent(e.saved.sentCount) : e.source ? ` · ${e.source}` : ''}
+                    </span>
+                  </span>
+                </button>
+                {e.saved ? (
+                  <button
+                    type="button"
+                    aria-label={e.saved.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+                    aria-pressed={e.saved.favorite}
+                    onClick={() => toggleFav.mutate({ id: e.saved!.id, favorite: !e.saved!.favorite })}
+                    style={{ minWidth: 44, minHeight: 44, display: 'grid', placeItems: 'center', marginRight: 6 }}
+                  >
+                    <Star size={20} fill={e.saved.favorite ? 'var(--orange)' : 'none'} color={e.saved.favorite ? 'var(--orange)' : 'var(--label-3)'} aria-hidden />
+                  </button>
+                ) : (
+                  <span style={{ width: 16 }} />
+                )}
+              </div>
+              </SwipeRow>
+            ))}
+          </Section>
+          {library.isError && <p className="section-footer">Bibliothèque Intervals.icu indisponible pour le moment.</p>}
+        </>
+      )}
+
+      {tab === 'programmes' && (
+        <Section header="Programmes" footer="Une suite de séances sur plusieurs semaines, envoyée d’un coup dans le calendrier des athlètes. Le bloc jusqu’à une course se prépare depuis la fiche de l’athlète.">
+          {(plans.data?.plans ?? []).map((p) => {
+            const weeks = Math.floor(Math.max(0, ...p.workouts.map((w) => w.day)) / 7) + 1;
+            return (
+              <Cell
+                key={p.id}
+                inset={52}
+                leading={<CalendarRange size={20} color="var(--purple)" aria-hidden />}
+                title={p.name}
+                subtitle={`${p.workouts.length} séance${p.workouts.length > 1 ? 's' : ''} · ${weeks} semaine${weeks > 1 ? 's' : ''}`}
+                onClick={() => setPlanOpen({ plan: p })}
+                chevron
+              />
+            );
+          })}
+          <Cell onClick={() => setPlanOpen({ plan: null })} title={<span style={{ color: 'var(--tint)' }}>Créer un programme</span>} />
+        </Section>
+      )}
+
+      {tab === 'recurrences' && <SeriesList onNew={() => setRecurring(true)} />}
 
       {editing && <WorkoutComposer key={editing.key} draft={editing} onClose={() => setEditing(null)} />}
       {fromActivity && (

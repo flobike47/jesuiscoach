@@ -187,3 +187,24 @@ describe('calendrier : charge de la semaine', () => {
     expect(result.planned).toBeGreaterThan(0);
   });
 });
+
+describe('dayMarks (mini-mois de la fiche athlète)', () => {
+  it('marque compétition, repos, séances faites, manquées et prévues', async () => {
+    const { dayMarks } = await import('./calendar');
+    const ev = (id: string, day: string, extra: Record<string, unknown> = {}) => ({ id, category: 'WORKOUT', start_date_local: `${day}T00:00:00`, ...extra });
+    const marks = dayMarks(
+      [
+        ev('a', '2026-12-01'),
+        ev('b', '2026-12-02'),
+        ev('c', '2026-12-02'),
+        ev('d', '2026-12-05'),
+        { id: 'r', kind: 'rest', category: 'NOTE', start_date_local: '2026-12-06T00:00:00' },
+        { id: 'k', category: 'RACE_A', start_date_local: '2026-12-07T00:00:00' },
+        { id: 'n', category: 'NOTE', start_date_local: '2026-12-08T00:00:00' },
+      ],
+      ['a', 'b'],
+      '2026-12-04',
+    );
+    expect(marks).toEqual({ '2026-12-01': 'done', '2026-12-02': 'missed', '2026-12-05': 'planned', '2026-12-06': 'rest', '2026-12-07': 'race' });
+  });
+});

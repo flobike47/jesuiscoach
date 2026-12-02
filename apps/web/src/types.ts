@@ -108,6 +108,10 @@ export interface TodayView {
   workouts: PlannedEvent[];
   activitiesToday: Activity[];
   doneEventIds: string[];
+  /** Repos prescrit par le coach aujourd'hui. */
+  rest?: { name: string; description: string | null } | null;
+  /** Débriefings ou appels du jour avec le coach. */
+  meetings?: PlannedEvent[];
   tomorrow: PlannedEvent[];
   week: Array<{ date: string; planned: string[]; load: number; done: boolean }>;
   form: { fitness: number; fatigue: number; form: number };

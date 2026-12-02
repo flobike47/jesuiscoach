@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import dayjs from 'dayjs';
-import { ChevronLeft, ChevronRight, Check, Flag, Plus, X, MoreVertical, MessageSquare, Repeat } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Check, Flag, Plus, X, MoreVertical, MessageSquare, Repeat, Lock } from 'lucide-react';
 import { Page, Placeholder, Segmented, Sheet, SkeletonList } from '@/components/ios';
 import { AthletePicker } from '@/components/calendar/AthletePicker';
 import { EditEventSheet, NewEventSheet } from '@/components/calendar/EventSheets';
 import { MonthPanel } from '@/components/calendar/MonthPanel';
-import { RestCard, RestSheet } from '@/components/calendar/RestDay';
+import { RestCard, RestRangeSheet, RestSheet } from '@/components/calendar/RestDay';
 import { BlockCopySheet } from '@/components/calendar/BlockCopySheet';
 import { TeamPlanning } from '@/components/calendar/TeamPlanning';
 import { TeamPlanningWide } from '@/components/calendar/TeamPlanningWide';
@@ -57,6 +57,7 @@ export function CalendarView({ fixed, account }: { fixed?: { id: string; title: 
   const activityLink = useActivityLink();
   const [editingInitialDate, setEditingInitialDate] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [restRange, setRestRange] = useState(false);
   const [addingDay, setAddingDay] = useState<dayjs.Dayjs | null>(null);
   const [showCopyWeek, setShowCopyWeek] = useState(false);
   const [copyingWeek, setCopyingWeek] = useState(false);
@@ -200,7 +201,7 @@ export function CalendarView({ fixed, account }: { fixed?: { id: string; title: 
               )}
             </div>
             <div style={{ display: 'flex', gap: 4 }}>
-              {!fixed && events.some((e) => e.category === 'WORKOUT') && (
+              {!fixed && (
                 <button type="button" aria-label="Actions de la semaine" onClick={() => setShowCopyWeek(true)} style={{ color: 'var(--tint)', minWidth: 44, minHeight: 44, display: 'grid', placeItems: 'center' }}>
                   <MoreVertical size={24} />
                 </button>
@@ -308,6 +309,7 @@ export function CalendarView({ fixed, account }: { fixed?: { id: string; title: 
                               {sport !== 'Ride' ? <EntryIcon choice={sport} size={15} /> : null}
                               <span style={{ flex: 1, minWidth: 0, fontSize: 16 }}>{e.name ?? 'Séance'}</span>
                               {e.seriesId && <Repeat size={13} color="var(--label-2)" aria-label="Séance récurrente" style={{ flexShrink: 0 }} />}
+                              {fixed && e.createdBy === 'coach' && <Lock size={12} color="var(--label-3)" aria-label="Prévue par ton coach" style={{ flexShrink: 0 }} />}
                               {stats.seconds > 0 ? (
                                 <span style={{ fontSize: 13, color: 'var(--label-2)', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
                                   {formatDuration(stats.seconds)} · {formatLoad(stats.load)}
@@ -515,6 +517,7 @@ export function CalendarView({ fixed, account }: { fixed?: { id: string; title: 
           activityId={editing.activityId}
           weekStart={weekStart}
           initialDate={editingInitialDate ?? undefined}
+          locked={Boolean(fixed) && editing.event.createdBy === 'coach'}
           onClose={() => {
             setEditing(null);
             setEditingInitialDate(null);
@@ -526,36 +529,48 @@ export function CalendarView({ fixed, account }: { fixed?: { id: string; title: 
       {showCopyWeek && (
         <Sheet open onClose={() => setShowCopyWeek(false)} title="Actions de la semaine">
           <div style={{ marginBottom: 16 }}>
-            <p style={{ fontSize: 15, margin: '0 0 12px' }}>
-              {events.filter((e) => e.category === 'WORKOUT').length} séance{events.filter((e) => e.category === 'WORKOUT').length > 1 ? 's' : ''} seront ajoutées du {weekStart.add(7, 'day').format('D MMM')} au {weekStart.add(13, 'day').format('D MMM')}.
-            </p>
-            <button
-              type="button"
-              onClick={doCopyWeek}
-              disabled={copyingWeek}
-              style={{
-                width: '100%',
-                height: 44,
-                borderRadius: 'var(--radius)',
-                background: 'var(--tint)',
-                color: '#fff',
-                fontSize: 16,
-                fontWeight: 600,
-                border: 'none',
-                cursor: 'pointer',
-              }}
-            >
-              {copyingWeek ? 'Copie en cours…' : 'Copier'}
-            </button>
             <button
               type="button"
               className="button tinted block pressable"
-              style={{ marginTop: 8, minHeight: 44 }}
-              disabled={copyingWeek}
-              onClick={() => (setShowCopyWeek(false), setCopyingBlock(true))}
+              style={{ minHeight: 44, marginBottom: 16 }}
+              onClick={() => (setShowCopyWeek(false), setRestRange(true))}
             >
-              Dupliquer un bloc de semaines…
+              Prescrire du repos sur une période…
             </button>
+            {events.some((e) => e.category === 'WORKOUT') && (
+              <>
+                <p style={{ fontSize: 15, margin: '0 0 12px' }}>
+                  {events.filter((e) => e.category === 'WORKOUT').length} séance{events.filter((e) => e.category === 'WORKOUT').length > 1 ? 's' : ''} seront ajoutées du {weekStart.add(7, 'day').format('D MMM')} au {weekStart.add(13, 'day').format('D MMM')}.
+                </p>
+                <button
+                  type="button"
+                  onClick={doCopyWeek}
+                  disabled={copyingWeek}
+                  style={{
+                    width: '100%',
+                    height: 44,
+                    borderRadius: 'var(--radius)',
+                    background: 'var(--tint)',
+                    color: '#fff',
+                    fontSize: 16,
+                    fontWeight: 600,
+                    border: 'none',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {copyingWeek ? 'Copie en cours…' : 'Copier'}
+                </button>
+                <button
+                  type="button"
+                  className="button tinted block pressable"
+                  style={{ marginTop: 8, minHeight: 44 }}
+                  disabled={copyingWeek}
+                  onClick={() => (setShowCopyWeek(false), setCopyingBlock(true))}
+                >
+                  Dupliquer un bloc de semaines…
+                </button>
+              </>
+            )}
             <button
               type="button"
               onClick={() => setShowCopyWeek(false)}
@@ -576,6 +591,15 @@ export function CalendarView({ fixed, account }: { fixed?: { id: string; title: 
             </button>
           </div>
         </Sheet>
+      )}
+      {restRange && athleteId && (
+        <RestRangeSheet
+          athleteId={athleteId}
+          athleteName={athletes.find((a) => a.id === athleteId)?.name}
+          defaultFrom={(today >= from && today <= to ? dayjs(today).add(1, 'day') : weekStart).format('YYYY-MM-DD')}
+          events={events}
+          onClose={() => setRestRange(false)}
+        />
       )}
       {copyingBlock && athleteId && <BlockCopySheet athleteId={athleteId} monday={from} athletes={athletes} onClose={() => setCopyingBlock(false)} />}
     </Page>
