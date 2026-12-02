@@ -6,7 +6,6 @@ import { WorkoutProfile } from '@/components/workout/StructureEditor';
 import { EditEventSheet } from '@/components/calendar/EventSheets';
 import { RestSheet } from '@/components/calendar/RestDay';
 import { isPrescribedRest, teamRestAsEvent } from '@/lib/restDay';
-import { sessionSportOf } from '@/lib/sessionType';
 import { TeamLoadChart } from '@/components/calendar/TeamLoadChart';
 import { teamWorkoutAsEvent } from '@/lib/teamEvent';
 import { useSavedWorkouts, useTeam } from '@/hooks/useCoach';
@@ -154,7 +153,7 @@ export function TeamPlanningWide() {
         const src =
           current.kind === 'library'
             ? { name: current.item.name, description: current.item.description, sport: current.item.sport }
-            : { name: current.event.name, description: current.event.description ?? '', sport: sessionSportOf(current.event.sport) };
+            : { name: current.event.name, description: current.event.description ?? '', sport: (current.event.sport ?? 'Ride') as Sport };
         if (current.kind === 'event' && current.athleteId !== cell.athleteId) return;
         const { event } = await create.mutateAsync({ athleteId: cell.athleteId, body: { kind: 'workout', date: cell.date, ...src } });
         offerUndo({ label: `« ${src.name} » ajoutée pour ${athlete.name}`, run: () => remove.mutateAsync({ athleteId: cell.athleteId, eventId: String(event.id) }) });

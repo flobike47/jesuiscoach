@@ -217,7 +217,7 @@ async function applyWorkouts(req: FastifyRequest, me: AuthUser, workouts: unknow
       let created = 0;
       try {
         for (const w of dated) {
-          const row = await createEvent(id, { kind: 'workout', date: w.date, name: w.name, description: w.description, sport: w.sport ?? 'Ride', racePriority: null, raceDistanceM: null, raceGoal: null, startTime: null, durationSec: null, targetRpe: null }, 'coach');
+          const row = await createEvent(id, { kind: 'workout', date: w.date, name: w.name, description: w.description, sport: w.sport ?? 'Ride', racePriority: null, raceDistanceM: null, raceGoal: null }, 'coach');
           if (row.syncStatus !== 'synced') {
             return { id, ok: false as const, created, error: row.syncError ?? 'Envoi à Intervals.icu impossible' };
           }

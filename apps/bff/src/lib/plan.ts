@@ -1,5 +1,5 @@
 import type { IntervalsActivity, IntervalsEvent } from '../types.js';
-import { sessionSportOfType } from './sport.js';
+import { sportOf } from './sport.js';
 
 /**
  * Appariement séances prévues ↔ sorties faites.
@@ -8,7 +8,7 @@ import { sessionSportOfType } from './sport.js';
  *    (`paired_event_id` sur la sortie) : c'est la source de vérité.
  * 2. Repli pour les sorties sans appariement (synchro ancienne, séance
  *    ajoutée après coup) : une sortie non appariée du même sport, le même jour
- *    (séance sans type = vélo ; renfo ↔ WeightTraining, mobilité ↔ Yoga).
+ *    (séance sans type = vélo).
  *
  * Une sortie ne réalise qu'une séance, une séance n'est réalisée qu'une fois.
  */
@@ -45,7 +45,7 @@ export function matchPlan(events: IntervalsEvent[], activities: IntervalsActivit
   for (const e of workouts) {
     if (activityOf.has(e)) continue;
     const a = activities.find(
-      (x) => x.type != null && sessionSportOfType(x.type) === sessionSportOfType(e.type) && x.paired_event_id == null && !eventOfActivity.has(String(x.id)) && dayOf(x.start_date_local) === dayOf(e.start_date_local),
+      (x) => sportOf(x.type) === (sportOf(e.type) ?? 'Ride') && x.paired_event_id == null && !eventOfActivity.has(String(x.id)) && dayOf(x.start_date_local) === dayOf(e.start_date_local),
     );
     if (a) pair(e, a);
   }

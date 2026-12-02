@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { CalendarStore, NewCalendarRow } from './db/calendarRepo.js';
 import { addDays } from './lib/care.js';
-import { categoryOf, parisToday, type CalendarRow, type GoalInput, type GoalRow } from './lib/calendar.js';
+import { parisToday, type CalendarRow, type GoalInput, type GoalRow } from './lib/calendar.js';
 import { demoSource } from './sources.js';
 
 /**
@@ -97,9 +97,6 @@ async function seed(store: CalendarStore, athleteId: string): Promise<void> {
       kind: 'race',
       sport: 'Ride',
       day: raceDay,
-      startTime: null,
-      durationSec: null,
-      targetRpe: null,
       name: 'Grand Fond de démo',
       description: null,
       racePriority: 'A',
@@ -113,47 +110,6 @@ async function seed(store: CalendarStore, athleteId: string): Promise<void> {
     },
     Number.MAX_SAFE_INTEGER,
   );
-  // Séance de renfo (demain soir) et débriefing (après-demain) : les types hors vélo.
-  const extras: Array<Omit<NewCalendarRow, 'intervalsId' | 'origin' | 'syncStatus' | 'syncError' | 'createdBy'>> = [
-    {
-      kind: 'workout',
-      sport: 'Strength',
-      day: addDays(today, 1),
-      startTime: '18:30',
-      durationSec: 45 * 60,
-      targetRpe: 6,
-      name: 'Renfo gainage + jambes',
-      description: '3 tours, 1 min de récup entre les tours :\n- Squat gobelet × 12\n- Fentes marchées × 10 par jambe\n- Pont fessier × 15\n- Gainage 45 s face, 30 s chaque côté',
-      racePriority: null,
-      raceDistanceM: null,
-      raceGoal: null,
-    },
-    {
-      kind: 'meeting',
-      sport: null,
-      day: addDays(today, 2),
-      startTime: '19:00',
-      durationSec: null,
-      targetRpe: null,
-      name: 'Bilan du bloc',
-      description: 'Appel visio : ressenti de la semaine, prochaines séances clés.',
-      racePriority: null,
-      raceDistanceM: null,
-      raceGoal: null,
-    },
-  ];
-  for (const x of extras) {
-    const created = await demoSource().createEvent(athleteId, {
-      category: categoryOf(x.kind, null),
-      date: x.day,
-      time: x.startTime,
-      name: x.name,
-      ...(x.description ? { description: x.description } : {}),
-      ...(x.sport ? { sport: x.sport } : {}),
-    });
-    await store.insert({ ...x, origin: 'app', intervalsId: String(created.id), syncStatus: 'synced', syncError: null, createdBy: 'coach' }, Number.MAX_SAFE_INTEGER);
-  }
-
   const base = { targetValue: null, achievedOn: null, note: null };
   for (const g of [
     { ...base, title: 'FTP à 280 W', metric: 'ftp' as const, targetValue: 280, dueDay: addDays(today, 90), raceId: null },
