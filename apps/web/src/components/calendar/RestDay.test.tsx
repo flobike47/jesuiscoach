@@ -83,7 +83,7 @@ describe('CalendarView : repos prescrit dans la semaine', () => {
 
   it("le montre en lecture seule à l'athlète", () => {
     calendar.events = [rest];
-    renderPage(<CalendarView fixed={{ id: 'a1', title: 'Mon plan' }} />);
+    renderPage(<CalendarView fixed={{ id: 'a1', title: 'Mon calendrier' }} />);
     expect(screen.getByText('Repos prescrit')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /repos prescrit/i })).not.toBeInTheDocument();
   });

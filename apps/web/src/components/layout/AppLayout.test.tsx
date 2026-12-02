@@ -107,7 +107,7 @@ describe('AppLayout', () => {
 
     expect(links).toHaveLength(3);
     expect(links[0]).toHaveTextContent("Aujourd'hui");
-    expect(links[1]).toHaveTextContent('Plan');
+    expect(links[1]).toHaveTextContent('Calendrier');
     expect(links[2]).toHaveTextContent('Progrès');
   });
 

@@ -34,7 +34,7 @@ export function PlanSheet({ plan, onClose }: { plan: TrainingPlan | null; onClos
   const save = useSavePlan();
   const remove = useDeletePlan();
   const [id, setId] = useState(plan?.id ?? null);
-  const [name, setName] = useState(plan?.name ?? 'Nouveau plan');
+  const [name, setName] = useState(plan?.name ?? 'Nouveau programme');
   const [items, setItems] = useState<Item[]>(() => (plan?.workouts ?? []).map(keyed));
   const [dirty, setDirty] = useState(!plan);
   const [open, setOpen] = useState<string | null>(null);
@@ -69,7 +69,7 @@ export function PlanSheet({ plan, onClose }: { plan: TrainingPlan | null; onClos
 
   const onSave = async () => {
     setError(null);
-    if (!name.trim()) return setError('Donne un nom au plan.');
+    if (!name.trim()) return setError('Donne un nom au programme.');
     if (items.length === 0) return setError('Ajoute au moins une séance.');
     try {
       const saved = await save.mutateAsync({ id: id ?? undefined, name: name.trim(), workouts: sorted.map(({ day, name: n, description, sport }) => ({ day, name: n, description, sport: sport ?? 'Ride' })) });
@@ -82,7 +82,7 @@ export function PlanSheet({ plan, onClose }: { plan: TrainingPlan | null; onClos
 
   const onDelete = async () => {
     if (!id) return onClose();
-    if (!window.confirm(`Supprimer le plan « ${name} » ? Les séances déjà envoyées restent dans les calendriers.`)) return;
+    if (!window.confirm(`Supprimer le programme « ${name} » ? Les séances déjà envoyées restent dans les calendriers.`)) return;
     await remove.mutateAsync(id);
     onClose();
   };
@@ -91,7 +91,7 @@ export function PlanSheet({ plan, onClose }: { plan: TrainingPlan | null; onClos
     <Sheet
       open
       onClose={onClose}
-      title="Plan"
+      title="Programme"
       action={
         <button type="button" onClick={onSave} disabled={save.isPending || !dirty} style={{ color: 'var(--tint)', fontWeight: 600, minHeight: 44, opacity: dirty ? 1 : 0.4 }}>
           {save.isPending ? 'Enregistrement…' : 'Enregistrer'}
@@ -99,7 +99,7 @@ export function PlanSheet({ plan, onClose }: { plan: TrainingPlan | null; onClos
       }
     >
       <div className="group">
-        <input className="field" aria-label="Nom du plan" value={name} maxLength={120} onChange={(e) => (setName(e.target.value), setDirty(true))} style={{ fontWeight: 600 }} />
+        <input className="field" aria-label="Nom du programme" value={name} maxLength={120} onChange={(e) => (setName(e.target.value), setDirty(true))} style={{ fontWeight: 600 }} />
       </div>
       <p className="section-footer tabular-nums">
         {items.length} séance{items.length > 1 ? 's' : ''} · {totals.weeks} semaine{totals.weeks > 1 ? 's' : ''} · {formatDuration(totals.seconds)} · charge {totals.load}
@@ -150,7 +150,7 @@ export function PlanSheet({ plan, onClose }: { plan: TrainingPlan | null; onClos
       {(id || items.length > 0) && (
         <button type="button" className="pressable" onClick={onDelete} style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--red)', minHeight: 44, margin: '20px auto 0' }}>
           <Trash2 size={16} aria-hidden />
-          {id ? 'Supprimer le plan' : 'Abandonner'}
+          {id ? 'Supprimer le programme' : 'Abandonner'}
         </button>
       )}
     </Sheet>
@@ -201,7 +201,7 @@ function PlanItem({
             style={{ background: 'var(--fill)', borderRadius: 10, minHeight: 40, fontWeight: 600 }}
           />
           <NumberStepper
-            label="Jour du plan"
+            label="Jour du programme"
             value={item.day + 1}
             min={1}
             max={MAX_DAY + 1}
@@ -314,7 +314,7 @@ function ApplySection({ planId, dirty, items }: { planId: string; dirty: boolean
 
   return (
     <>
-      <h3 className="section-header">Appliquer le plan</h3>
+      <h3 className="section-header">Appliquer le programme</h3>
       <div className="group">
         <input type="date" className="field" aria-label="Jour de départ" value={start} onChange={(e) => setStart(e.target.value)} />
       </div>
@@ -330,7 +330,7 @@ function ApplySection({ planId, dirty, items }: { planId: string; dirty: boolean
         disabled={apply.isPending || dirty || items.length === 0}
         onClick={run}
       >
-        {apply.isPending ? 'Envoi…' : dirty ? 'Enregistre le plan d’abord' : `Envoyer ${writes || items.length} séance${(writes || items.length) > 1 ? 's' : ''}`}
+        {apply.isPending ? 'Envoi…' : dirty ? 'Enregistre le programme d’abord' : `Envoyer ${writes || items.length} séance${(writes || items.length) > 1 ? 's' : ''}`}
       </button>
       <p className="section-footer">Chaque séance arrive dans le calendrier Intervals.icu de l’athlète, puis sur sa montre. Au plus 120 séances par envoi.</p>
       {message && (
