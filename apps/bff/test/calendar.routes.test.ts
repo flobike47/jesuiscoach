@@ -510,3 +510,68 @@ describe('séances récurrentes : série enregistrée (retours testeurs)', () =>
     expect((await call('PUT', `${seriesUrl()}/${series.id}`, 'token-a', { date: at(1) })).statusCode).toBe(400);
   });
 });
+
+describe('droits de l’athlète sur les séances de son coach', () => {
+  it('reporte une séance du coach, mais ne peut ni la modifier ni la supprimer ; ses propres ajouts restent à lui', async () => {
+    const coach = (await call('POST', eventsUrl(), 'token-a', { kind: 'workout', sport: 'Ride', date: addDays(1), name: 'Seuil' })).json().event;
+    expect((await call('PUT', `${eventsUrl()}/${coach.id}`, 'token-b', { date: addDays(2) })).statusCode).toBe(200);
+    expect((await call('PUT', `${eventsUrl()}/${coach.id}`, 'token-b', { name: 'Balade' })).statusCode).toBe(403);
+    expect((await call('PUT', `${eventsUrl()}/${coach.id}`, 'token-b', { date: addDays(3), description: '- 1h 60%' })).statusCode).toBe(403);
+    expect((await call('DELETE', `${eventsUrl()}/${coach.id}`, 'token-b')).statusCode).toBe(403);
+    expect((await call('GET', `${cal()}?from=${addDays(2)}&to=${addDays(2)}`, 'token-b')).json().events[0]).toMatchObject({ name: 'Seuil', createdBy: 'coach' });
+
+    const mine = (await call('POST', eventsUrl(), 'token-b', { kind: 'workout', sport: 'Run', date: addDays(1), name: 'Footing' })).json().event;
+    expect((await call('PUT', `${eventsUrl()}/${mine.id}`, 'token-b', { name: 'Footing souple' })).statusCode).toBe(200);
+    expect((await call('DELETE', `${eventsUrl()}/${mine.id}`, 'token-b')).statusCode).toBe(200);
+    // Le coach garde tous les droits.
+    expect((await call('DELETE', `${eventsUrl()}/${coach.id}`, 'token-a')).statusCode).toBe(200);
+  });
+
+  it('ne laisse pas l’athlète modifier ni arrêter une série de son coach', async () => {
+    const wd = (new Date(`${T}T12:00:00Z`).getUTCDay() + 6) % 7;
+    const { series } = (
+      await call('POST', `/api/athletes/${ATHLETE_B}/series`, 'token-a', { kind: 'workout', sport: 'Ride', name: 'SST', weekdays: [(wd + 1) % 7], startDay: addDays(1), weeks: 1 })
+    ).json();
+    expect((await call('PUT', `/api/athletes/${ATHLETE_B}/series/${series.id}`, 'token-b', { name: 'x' })).statusCode).toBe(403);
+    expect((await call('DELETE', `/api/athletes/${ATHLETE_B}/series/${series.id}`, 'token-b')).statusCode).toBe(403);
+  });
+});
+
+describe('repos sur une période (coach)', () => {
+  const restUrl = `/api/athletes/${ATHLETE_B}/rest-range`;
+
+  it('prescrit un repos par jour et, avec replace, retire les séances prévues', async () => {
+    await call('POST', eventsUrl(), 'token-a', { kind: 'workout', sport: 'Ride', date: addDays(2), name: 'Seuil' });
+    await call('POST', eventsUrl(), 'token-a', { kind: 'rest', date: addDays(3) });
+    const res = await call('POST', restUrl, 'token-a', { from: addDays(1), to: addDays(4), reason: 'Coupure', replace: true });
+    expect(res.statusCode).toBe(200);
+    // 4 jours, dont un déjà en repos : 3 repos créés ; la séance du jour 2 retirée.
+    expect(res.json()).toEqual({ created: 3, removed: 1, errors: [] });
+    const evs = (await call('GET', `${cal()}?from=${addDays(1)}&to=${addDays(4)}`, 'token-a')).json().events;
+    expect(evs.map((e: { kind: string }) => e.kind)).toEqual(['rest', 'rest', 'rest', 'rest']);
+  });
+
+  it('sans replace, laisse les séances prévues à côté du repos', async () => {
+    await call('POST', eventsUrl(), 'token-a', { kind: 'workout', sport: 'Ride', date: addDays(2), name: 'Seuil' });
+    expect((await call('POST', restUrl, 'token-a', { from: addDays(2), to: addDays(2) })).json()).toEqual({ created: 1, removed: 0, errors: [] });
+    expect((await rows('calendar_events')).map((r) => r.kind).sort()).toEqual(['rest', 'workout']);
+  });
+
+  it('réservé au coach, 31 jours au plus, pas dans le passé', async () => {
+    expect((await call('POST', restUrl, 'token-b', { from: addDays(1), to: addDays(2) })).statusCode).toBe(403);
+    expect((await call('POST', restUrl, 'token-a', { from: addDays(1), to: addDays(40) })).statusCode).toBe(400);
+    expect((await call('POST', restUrl, 'token-a', { from: addDays(-3), to: addDays(1) })).statusCode).toBe(400);
+    expect((await call('POST', `/api/athletes/${C_ATHLETE}/rest-range`, 'token-a', { from: addDays(1), to: addDays(2) })).statusCode).toBe(404);
+  });
+});
+
+describe('/team/series', () => {
+  it('liste les séries en cours de l’équipe (coach seulement)', async () => {
+    const wd = (new Date(`${T}T12:00:00Z`).getUTCDay() + 6) % 7;
+    await call('POST', `/api/athletes/${ATHLETE_B}/series`, 'token-a', { kind: 'workout', sport: 'Ride', name: 'SST', weekdays: [(wd + 1) % 7], startDay: addDays(1), weeks: 2 });
+    const res = await call('GET', '/api/team/series', 'token-a');
+    expect(res.statusCode).toBe(200);
+    expect(res.json().series).toEqual([expect.objectContaining({ athleteId: ATHLETE_B, name: 'SST', remaining: 2 })]);
+    expect((await call('GET', '/api/team/series', 'token-b')).statusCode).toBe(403);
+  });
+});

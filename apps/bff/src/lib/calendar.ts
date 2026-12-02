@@ -211,6 +211,7 @@ export function eventJson(r: CalendarRow): IntervalsEvent & Record<string, unkno
     raceDistanceM: r.raceDistanceM,
     raceGoal: r.raceGoal,
     origin: r.origin,
+    createdBy: r.createdBy,
     syncStatus: r.syncStatus,
     syncError: r.syncError,
     seriesId: r.seriesId,
@@ -372,4 +373,29 @@ export function goalJson(g: GoalRow) {
     createdBy: g.createdBy,
     updatedAt: g.updatedAt,
   };
+}
+
+/* ---------- Repos sur une période ---------- */
+
+export const REST_RANGE_MAX_DAYS = 31;
+
+export interface RestRangeInput {
+  from: string;
+  to: string;
+  reason: string | null;
+  /** Retirer les séances prévues (non faites) de la période. */
+  replace: boolean;
+}
+
+/** Période de repos prescrite par le coach : 1 à 31 jours, pas dans le passé. */
+export function validateRestRange(body: unknown, today: string): RestRangeInput {
+  const b = isObj(body) ? body : {};
+  const from = day(b.from, 'from');
+  const to = day(b.to, 'to');
+  if (to < from) fail('to avant from');
+  if (from < today) fail('Période passée : commence au plus tôt aujourd’hui');
+  const days = Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000) + 1;
+  if (days > REST_RANGE_MAX_DAYS) fail(`${REST_RANGE_MAX_DAYS} jours de repos au plus d’un coup`);
+  if (b.replace != null && typeof b.replace !== 'boolean') fail('replace invalide');
+  return { from, to, reason: optionalString(b.reason, 'reason', 4000), replace: b.replace === true };
 }

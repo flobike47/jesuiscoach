@@ -49,3 +49,17 @@ describe('séries en mode démo (magasin en mémoire)', () => {
     expect((await app.inject({ method: 'GET', url: '/api/athletes/demo-2/series', headers: demo })).json().series).toEqual([]);
   });
 });
+
+describe('/me/today lit le calendrier de l’app (mode démo)', () => {
+  it('montre à l’athlète le repos prescrit par son coach', async () => {
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    const day = new Date().toISOString().slice(0, 10);
+    // Jour serveur (UTC) utilisé par /me/today ; identique à Paris sauf autour de minuit.
+    if (day !== today) return;
+    const res = await app.inject({ method: 'POST', url: '/api/athletes/demo-1/events', headers: demo, payload: { kind: 'rest', date: day, description: 'Récupération complète' } });
+    expect(res.statusCode).toBe(201);
+    const me = await app.inject({ method: 'GET', url: '/api/me/today', headers: { authorization: 'Bearer demo-athlete' } });
+    expect(me.statusCode).toBe(200);
+    expect(me.json().rest).toEqual({ name: 'Repos', description: 'Récupération complète' });
+  });
+});

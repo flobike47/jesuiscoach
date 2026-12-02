@@ -1,11 +1,11 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { requireUser, type AuthUser } from '../auth.js';
-import { calendarStoreFor, createEvent, readCalendar, removeEvent, replacePlannedWorkout, resyncEvent, teamDay, teamCalendar, updateEvent } from '../calendarService.js';
+import { applyRestRange, calendarStoreFor, createEvent, planRestRange, readCalendar, removeEvent, replacePlannedWorkout, resyncEvent, teamDay, teamCalendar, updateEvent } from '../calendarService.js';
 import { formatDay, validateWorkoutCheck } from '../lib/care.js';
 import { findUserByAthlete } from '../db/repo.js';
 import { pushConfigured, sendToUser } from '../push.js';
 import { warningsOfAthlete } from './care.js';
-import { CALENDAR_LIMITS, eventJson, goalJson, parisToday, validateEventInput, validateEventPatch, validateGoalInput, type GoalInput, type CalendarRow } from '../lib/calendar.js';
+import { CALENDAR_LIMITS, eventJson, goalJson, parisToday, validateEventInput, validateEventPatch, validateGoalInput, validateRestRange, type GoalInput, type CalendarRow } from '../lib/calendar.js';
 import { validateSport } from '../lib/sport.js';
 import { enforceQuota } from '../ratelimit.js';
 import { assertCanView, teamOf } from '../sources.js';
@@ -49,6 +49,18 @@ export async function access(req: FastifyRequest, id: string): Promise<{ me: Aut
   return { me, by: me.athleteId === id ? 'athlete' : 'coach' };
 }
 
+/**
+ * Séance prévue par le coach, vue par l'athlète : il peut la déplacer (« Reporter »),
+ * pas en changer le contenu ni la supprimer (403). Ses propres ajouts restent à lui.
+ */
+async function assertAthleteMay(athleteId: string, eventId: string, by: 'athlete' | 'coach', patch: Record<string, unknown> | null): Promise<void> {
+  if (by !== 'athlete') return;
+  const row = await (await calendarStoreFor(athleteId)).find(eventId);
+  if (!row || row.createdBy !== 'coach') return;
+  const onlyMove = patch != null && Object.keys(patch).every((k) => k === 'date');
+  if (!onlyMove) throw new Forbidden('Séance prévue par ton coach : tu peux la reporter, pas la modifier ni la supprimer.');
+}
+
 function checkEventId(id: string, eventId: string): void {
   if (!ATHLETE_ID_RE.test(id) || !EVENT_ID_RE.test(eventId)) throw new BadRequest('id invalide');
 }
@@ -88,12 +100,28 @@ export async function registerCalendarRoutes(app: FastifyInstance) {
     return { event: eventJson(row) };
   });
 
+  /**
+   * Repos prescrit sur une période (coach) : un repos par jour (ceux qui en ont déjà un
+   * sont laissés) ; `replace` retire les séances prévues non faites de la période.
+   */
+  app.post<{ Params: { id: string }; Body: unknown }>('/athletes/:id/rest-range', async (req) => {
+    const { id } = req.params;
+    const { me, by } = await access(req, id);
+    if (by !== 'coach') throw new Forbidden();
+    const input = validateRestRange(req.body, parisToday());
+    const plan = await planRestRange(id, input);
+    // Toutes les écritures (repos + séances retirées) débitées d'avance.
+    await enforceQuota(me.id, 'editCalendar', Math.max(1, plan.days.length + plan.toRemove.length));
+    return applyRestRange(id, input, plan);
+  });
+
   /** Modifie une séance / compétition / note (corps partiel). `eventId` : id Intervals.icu ou id de l'app. */
   app.put<{ Params: { id: string; eventId: string }; Body: unknown }>('/athletes/:id/events/:eventId', async (req) => {
     const { id, eventId } = req.params;
     checkEventId(id, eventId);
-    const { me } = await access(req, id);
+    const { me, by } = await access(req, id);
     const patch = validateEventPatch(req.body);
+    await assertAthleteMay(id, eventId, by, patch);
     await enforceQuota(me.id, 'editCalendar');
     return { event: eventJson(await updateEvent(id, eventId, patch)) };
   });
@@ -102,7 +130,8 @@ export async function registerCalendarRoutes(app: FastifyInstance) {
   app.delete<{ Params: { id: string; eventId: string } }>('/athletes/:id/events/:eventId', async (req) => {
     const { id, eventId } = req.params;
     checkEventId(id, eventId);
-    const { me } = await access(req, id);
+    const { me, by } = await access(req, id);
+    await assertAthleteMay(id, eventId, by, null);
     await enforceQuota(me.id, 'editCalendar');
     const result = await removeEvent(id, eventId);
     return result.removed ? { ok: true } : { ok: false, syncStatus: 'error', error: result.syncError };
