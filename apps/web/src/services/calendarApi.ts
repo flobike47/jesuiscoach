@@ -32,7 +32,44 @@ export interface AppEvent extends PlannedEvent {
   syncError?: string | null;
   /** Vue « Aujourd'hui » du coach : la séance est réalisée (appariée à une sortie). */
   done?: boolean;
+  /** Occurrence d'une série récurrente. */
+  seriesId?: string | null;
+  /** Occurrence modifiée seule : la série ne la modifie plus. */
+  seriesDetached?: boolean;
 }
+
+/** Série récurrente : gabarit + règle (0 = lundi … 6 = dimanche). */
+export interface SeriesInput {
+  kind: 'workout' | 'meeting';
+  sport?: SessionSport | null;
+  name: string;
+  description?: string | null;
+  startTime?: string | null;
+  durationSec?: number | null;
+  targetRpe?: number | null;
+  weekdays: number[];
+  startDay: string;
+  /** 1 à 12. */
+  weeks: number;
+}
+
+export interface Series extends Omit<SeriesInput, 'weeks'> {
+  id: string;
+  endDay: string;
+  createdBy: 'athlete' | 'coach';
+  stoppedAt: string | null;
+  /** Occurrences à venir. */
+  remaining?: number;
+}
+
+export interface SeriesCreated {
+  series: Series;
+  created: number;
+  skipped: Array<{ day: string; reason: string }>;
+  errors: Array<{ day: string; error: string }>;
+}
+
+export type SeriesPatch = Omit<EventPatch, 'date'>;
 
 export interface EventInput {
   kind: EventKind;
@@ -96,6 +133,15 @@ export const calendarApi = {
   updateEvent: (athleteId: string, eventId: string, body: EventPatch) => put<{ event: AppEvent }>(ev(athleteId, eventId), body),
   deleteEvent: (athleteId: string, eventId: string) => del<{ ok: boolean; error?: string }>(ev(athleteId, eventId)),
   resyncEvent: (athleteId: string, eventId: string) => post<{ event: AppEvent }>(`${ev(athleteId, eventId)}/resync`, {}),
+
+  listSeries: (athleteId: string) => get<{ series: Series[] }>(`${base(athleteId)}/series`),
+  createSeries: (athleteId: string, body: SeriesInput) => post<SeriesCreated>(`${base(athleteId)}/series`, body),
+  /** « Celle-ci et les suivantes » à partir de `from`. */
+  updateSeries: (athleteId: string, seriesId: string, from: string, body: SeriesPatch) =>
+    put<{ updated: number; errors: Array<{ day: string; error: string }> }>(`${base(athleteId)}/series/${encodeURIComponent(seriesId)}?from=${from}`, body),
+  /** Arrête la série à partir de `from` (occurrences à venir supprimées). */
+  stopSeries: (athleteId: string, seriesId: string, from: string) =>
+    del<{ removed: number; errors: Array<{ day: string; error: string }> }>(`${base(athleteId)}/series/${encodeURIComponent(seriesId)}?from=${from}`),
 
   teamToday: (date: string) => get<{ date: string; athletes: TeamDayAthlete[] }>('/team/today', { date }),
 

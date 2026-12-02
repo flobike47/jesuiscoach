@@ -6,9 +6,11 @@ import type { AppEvent } from '@/services/calendarApi';
 import { EditEventSheet, NewEventSheet } from './EventSheets';
 import { CalendarView } from '@/pages/Calendar';
 
-const { create, update, calendar } = vi.hoisted(() => ({
+const { create, update, calendar, seriesCreate, seriesUpdate } = vi.hoisted(() => ({
   create: vi.fn(async () => ({ event: {} })),
   update: vi.fn(async () => ({ event: {} })),
+  seriesCreate: vi.fn(async () => ({ series: { id: 's1' }, created: 4, skipped: [], errors: [] })),
+  seriesUpdate: vi.fn(async () => ({ updated: 3, errors: [] })),
   calendar: { events: [] as AppEvent[] },
 }));
 
@@ -19,6 +21,11 @@ vi.mock('@/hooks/useCalendarData', () => ({
     update: { mutateAsync: update, isPending: false },
     remove: { mutateAsync: vi.fn(), isPending: false },
     resync: { mutateAsync: vi.fn(), isPending: false },
+  }),
+  useSeriesMutations: () => ({
+    create: { mutateAsync: seriesCreate, isPending: false },
+    update: { mutateAsync: seriesUpdate, isPending: false },
+    stop: { mutateAsync: vi.fn(), isPending: false },
   }),
 }));
 vi.mock('@/hooks/useCoach', () => ({
@@ -34,6 +41,8 @@ const today = dayjs().format('YYYY-MM-DD');
 beforeEach(() => {
   create.mockClear();
   update.mockClear();
+  seriesCreate.mockClear();
+  seriesUpdate.mockClear();
   calendar.events = [];
 });
 
@@ -119,5 +128,43 @@ describe('plusieurs séances par jour (retours testeurs)', () => {
     expect(names).toEqual(['Matin : ouvrir', 'Soir : ouvrir']);
     fireEvent.click(screen.getByRole('button', { name: `Ajouter le ${dayjs().format('dddd D MMMM')}` }));
     expect(screen.getByRole('dialog', { name: /Ajouter/ })).toBeInTheDocument();
+  });
+});
+
+describe('séances récurrentes (retours testeurs)', () => {
+  it('« Répéter » crée une série : jours de la semaine et nombre de semaines', async () => {
+    const onClose = vi.fn();
+    renderPage(<NewEventSheet athleteId="a1" weekStart={dayjs()} defaultDay={dayjs()} onClose={onClose} />);
+    fireEvent.change(screen.getByLabelText('Nom'), { target: { value: 'Sweet spot' } });
+    fireEvent.click(screen.getByRole('switch', { name: 'Répéter' }));
+    const wd = (dayjs().day() + 6) % 7;
+    expect(screen.getAllByRole('button', { pressed: true }).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: 'OK' }));
+    await waitFor(() => expect(seriesCreate).toHaveBeenCalled());
+    expect(create).not.toHaveBeenCalled();
+    expect(seriesCreate).toHaveBeenCalledWith({ athleteId: 'a1', body: expect.objectContaining({ kind: 'workout', sport: 'Ride', name: 'Sweet spot', weekdays: [wd], startDay: today, weeks: 4 }) });
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('modifier une séance d’une série demande la portée ; « celle-ci et les suivantes » modifie la série', async () => {
+    const event: AppEvent = { id: 'e1', kind: 'workout', category: 'WORKOUT', type: 'Strength', name: 'Renfo', seriesId: 's1', durationSec: 1800, start_date_local: `${today}T00:00:00` };
+    renderPage(<EditEventSheet athleteId="a1" event={event} weekStart={dayjs()} onClose={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('Nom de la séance'), { target: { value: 'Renfo haut du corps' } });
+    fireEvent.click(screen.getByRole('button', { name: 'OK' }));
+    expect(update).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Celle-ci et les suivantes' }));
+    await waitFor(() => expect(seriesUpdate).toHaveBeenCalled());
+    expect(seriesUpdate).toHaveBeenCalledWith({ athleteId: 'a1', seriesId: 's1', from: today, body: { name: 'Renfo haut du corps' } });
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('« Cette séance seulement » ne modifie que l’occurrence', async () => {
+    const event: AppEvent = { id: 'e1', kind: 'workout', category: 'WORKOUT', type: 'Strength', name: 'Renfo', seriesId: 's1', start_date_local: `${today}T00:00:00` };
+    renderPage(<EditEventSheet athleteId="a1" event={event} weekStart={dayjs()} onClose={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('Nom de la séance'), { target: { value: 'Exception' } });
+    fireEvent.click(screen.getByRole('button', { name: 'OK' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cette séance seulement' }));
+    await waitFor(() => expect(update).toHaveBeenCalledWith({ athleteId: 'a1', eventId: 'e1', body: { name: 'Exception' } }));
+    expect(seriesUpdate).not.toHaveBeenCalled();
   });
 });

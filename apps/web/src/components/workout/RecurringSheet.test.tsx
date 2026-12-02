@@ -3,8 +3,11 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { renderWithProviders } from '@/hooks/test-utils';
 import { RecurringSheet } from './RecurringSheet';
 
-const applyWorkouts = vi.fn();
-vi.mock('@/services/batchApi', () => ({ batchApi: { applyWorkouts: (body: unknown) => applyWorkouts(body) } }));
+const createSeries = vi.fn();
+vi.mock('@/services/calendarApi', async (orig) => ({
+  ...(await orig<typeof import('@/services/calendarApi')>()),
+  calendarApi: { createSeries: (athleteId: string, body: unknown) => createSeries(athleteId, body) },
+}));
 vi.mock('@/hooks/useCoach', () => ({
   useTeam: () => ({
     data: {
@@ -31,7 +34,7 @@ function fillClubRide() {
 
 describe('RecurringSheet', () => {
   beforeEach(() => {
-    applyWorkouts.mockReset().mockResolvedValue({ total: 3, results: [{ id: 'iB', ok: true, created: 3 }, { id: 'iC', ok: true, created: 3 }] });
+    createSeries.mockReset().mockResolvedValue({ series: { id: 's' }, created: 3, skipped: [], errors: [] });
   });
 
   it('annonce le nombre de séances à créer avant envoi', () => {
@@ -42,18 +45,24 @@ describe('RecurringSheet', () => {
     expect(screen.getByRole('button', { name: 'Programmer 6 séances' })).toBeEnabled();
   });
 
-  it('envoie toutes les occurrences en un seul appel, sans série', async () => {
+  it('crée une série par athlète (retours testeurs : séances récurrentes liées)', async () => {
     renderWithProviders(<RecurringSheet onClose={() => {}} />);
     fillClubRide();
     fireEvent.click(screen.getByRole('button', { name: 'Programmer 6 séances' }));
-    await waitFor(() => expect(applyWorkouts).toHaveBeenCalledTimes(1));
-    expect(applyWorkouts).toHaveBeenCalledWith({
-      startDate: '2026-11-30',
-      athleteIds: ['iB', 'iC'],
-      workouts: [1, 8, 15].map((day) => ({ day, name: 'Sortie club', description: '- 2h 70%', sport: 'Ride' })),
-    });
+    await waitFor(() => expect(createSeries).toHaveBeenCalledTimes(2));
+    const body = { kind: 'workout', sport: 'Ride', name: 'Sortie club', description: '- 2h 70%', weekdays: [1], startDay: '2026-11-30', weeks: 3 };
+    expect(createSeries).toHaveBeenNthCalledWith(1, 'iB', body);
+    expect(createSeries).toHaveBeenNthCalledWith(2, 'iC', body);
     expect(await screen.findByText('6 séances créées.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Séances programmées' })).toBeDisabled();
+  });
+
+  it('dit quels jours ont été sautés', async () => {
+    createSeries.mockResolvedValueOnce({ series: { id: 's' }, created: 2, skipped: [{ day: '2026-12-08', reason: 'repos prescrit' }], errors: [] });
+    renderWithProviders(<RecurringSheet onClose={() => {}} />);
+    fillClubRide();
+    fireEvent.click(screen.getByRole('button', { name: 'Programmer 6 séances' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Hugo : mar. 8 déc. sauté (repos prescrit)');
   });
 
   it('bloque un envoi au-delà de 120 séances', () => {

@@ -57,6 +57,11 @@ vi.mock('@/hooks/useCalendarData', () => ({
     },
     resync: { mutateAsync: vi.fn(), isPending: false },
   }),
+  useSeriesMutations: () => ({
+    create: { mutateAsync: vi.fn(), isPending: false },
+    update: { mutateAsync: vi.fn(), isPending: false },
+    stop: { mutateAsync: vi.fn(), isPending: false },
+  }),
 }));
 
 function renderWeek() {

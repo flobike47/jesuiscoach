@@ -77,6 +77,8 @@ function toNewRow(r: CalendarRow): NewCalendarRow {
     syncStatus: r.syncStatus,
     syncError: r.syncError,
     createdBy: r.createdBy,
+    seriesId: r.seriesId,
+    seriesDetached: r.seriesDetached,
   };
 }
 
@@ -122,7 +124,7 @@ export async function readCalendar(athleteId: string, from: string, to: string):
 /* ---------- Écriture ---------- */
 
 /** Ligne nouvelle (origine app) depuis une saisie validée. */
-function newRowOf(input: EventInput, createdBy: CreatedBy): NewCalendarRow {
+function newRowOf(input: EventInput, createdBy: CreatedBy, seriesId: string | null = null): NewCalendarRow {
   return {
     kind: input.kind,
     sport: input.sport,
@@ -140,6 +142,8 @@ function newRowOf(input: EventInput, createdBy: CreatedBy): NewCalendarRow {
     syncStatus: 'pending',
     syncError: null,
     createdBy,
+    seriesId,
+    seriesDetached: false,
   };
 }
 
@@ -174,15 +178,15 @@ function toDevices(athleteId: string, row: CalendarRow): void {
 }
 
 /** Crée une séance, une compétition ou une note. Renvoie la ligne (synchronisée ou en erreur). */
-export async function createEvent(athleteId: string, input: EventInput, by: 'athlete' | 'coach'): Promise<CalendarRow> {
-  const row = await createEventRow(athleteId, input, by);
+export async function createEvent(athleteId: string, input: EventInput, by: 'athlete' | 'coach', opts: { seriesId?: string } = {}): Promise<CalendarRow> {
+  const row = await createEventRow(athleteId, input, by, opts.seriesId ?? null);
   toDevices(athleteId, row);
   return row;
 }
 
-async function createEventRow(athleteId: string, input: EventInput, by: 'athlete' | 'coach'): Promise<CalendarRow> {
+async function createEventRow(athleteId: string, input: EventInput, by: 'athlete' | 'coach', seriesId: string | null): Promise<CalendarRow> {
   const store = await calendarStoreFor(athleteId);
-  const row = await store.insert(newRowOf(input, by), CALENDAR_LIMITS.maxFuture);
+  const row = await store.insert(newRowOf(input, by, seriesId), CALENDAR_LIMITS.maxFuture);
   if (!row) throw new Conflict(`${CALENDAR_LIMITS.maxFuture} événements à venir au plus pour cet athlète`);
   return pushCreate(athleteId, store, row);
 }
@@ -215,18 +219,22 @@ function mergeRow(row: CalendarRow, patch: EventPatch): NewCalendarRow {
   return merged;
 }
 
-/** Modifie une séance / compétition / note (uuid ou id Intervals.icu). Seuls les champs modifiés partent chez Intervals.icu. */
-export async function updateEvent(athleteId: string, ref: string, patch: EventPatch): Promise<CalendarRow> {
-  const row = await updateEventRow(athleteId, ref, patch);
+/**
+ * Modifie une séance / compétition / note (uuid ou id Intervals.icu). Seuls les champs modifiés partent chez Intervals.icu.
+ * Une occurrence de série modifiée seule en est détachée ; `fromSeries` : modification de la série elle-même.
+ */
+export async function updateEvent(athleteId: string, ref: string, patch: EventPatch, opts: { fromSeries?: boolean } = {}): Promise<CalendarRow> {
+  const row = await updateEventRow(athleteId, ref, patch, opts.fromSeries ?? false);
   toDevices(athleteId, row);
   return row;
 }
 
-async function updateEventRow(athleteId: string, ref: string, patch: EventPatch): Promise<CalendarRow> {
+async function updateEventRow(athleteId: string, ref: string, patch: EventPatch, fromSeries: boolean): Promise<CalendarRow> {
   const store = await calendarStoreFor(athleteId);
   const row = await store.find(ref);
   if (!row) throw new NotFound('Événement introuvable');
   const merged = mergeRow(row, patch);
+  if (row.seriesId && !fromSeries && Object.keys(patch).length > 0) merged.seriesDetached = true;
 
   if (!row.intervalsId) {
     const saved = (await store.update(row.id, { ...merged, syncStatus: 'pending', syncError: null })) ?? row;

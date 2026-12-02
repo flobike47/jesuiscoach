@@ -20,6 +20,11 @@ vi.mock('@/hooks/useCalendarData', () => ({
     remove: { mutateAsync: vi.fn(), isPending: false },
     resync: { mutateAsync: vi.fn(), isPending: false },
   }),
+  useSeriesMutations: () => ({
+    create: { mutateAsync: vi.fn(), isPending: false },
+    update: { mutateAsync: vi.fn(), isPending: false },
+    stop: { mutateAsync: vi.fn(), isPending: false },
+  }),
 }));
 vi.mock('@/hooks/useCoach', () => ({
   useTeam: () => ({ data: { athletes: [{ id: 'a1', name: 'Léa' }] }, isLoading: false, error: null }),
