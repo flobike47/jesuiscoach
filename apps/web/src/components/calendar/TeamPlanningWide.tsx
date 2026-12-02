@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { Placeholder, SkeletonList } from '@/components/ios';
 import { WorkoutProfile } from '@/components/workout/StructureEditor';
-import { EditEventSheet } from '@/components/calendar/EventSheets';
-import { RestSheet } from '@/components/calendar/RestDay';
+import { EditEventSheet, NewEventSheet } from '@/components/calendar/EventSheets';
+import type { EntryChoice } from '@/components/calendar/SessionFields';
+import { RestRangeSheet, RestSheet } from '@/components/calendar/RestDay';
 import { isPrescribedRest, teamRestAsEvent } from '@/lib/restDay';
 import { sessionSportOf } from '@/lib/sessionType';
 import { TeamLoadChart } from '@/components/calendar/TeamLoadChart';
@@ -76,6 +78,11 @@ export function TeamPlanningWide() {
   const [undo, setUndo] = useState<Undo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ athleteId: string; event: AppEvent; activityId?: string | null } | null>(null);
+  /** Menu d'une case (clic droit, touche Menu, Maj+F10 ou Entrée) : maquette X. */
+  const [menu, setMenu] = useState<{ athleteId: string; date: string; x: number; y: number } | null>(null);
+  const [adding, setAdding] = useState<{ athleteId: string; date: string; choice: EntryChoice } | null>(null);
+  const [resting, setResting] = useState<{ athleteId: string; date: string } | null>(null);
+  const navigate = useNavigate();
   const hoverTimer = useRef<number | undefined>(undefined);
   const undoTimer = useRef<number | undefined>(undefined);
 
@@ -100,6 +107,22 @@ export function TeamPlanningWide() {
   const usualWeek = (a: TeamCalendarAthlete) => (a.load.usual != null && a.days.length ? (a.load.usual * 7) / a.days.length : null);
   const dayTotal = (date: string) =>
     athletes.reduce((s, a) => s + (a.days.find((d) => d.date === date)?.workouts.reduce((t, w) => t + (w.load ?? 0), 0) ?? 0), 0);
+
+  /** Ouvre le menu d'une case à la souris ou au clavier. */
+  const cellMenu = (a: TeamCalendarAthlete, date: string) => ({
+    tabIndex: 0,
+    onContextMenu: (e: ReactMouseEvent) => {
+      e.preventDefault();
+      setMenu({ athleteId: a.id, date, x: e.clientX, y: e.clientY });
+    },
+    onKeyDown: (e: ReactKeyboardEvent<HTMLElement>) => {
+      if (e.key === 'ContextMenu' || e.key === 'Enter' || (e.shiftKey && e.key === 'F10')) {
+        e.preventDefault();
+        const r = e.currentTarget.getBoundingClientRect();
+        setMenu({ athleteId: a.id, date, x: r.left + 8, y: r.bottom + 4 });
+      }
+    },
+  });
 
   /* ---------- Glisser-déposer ---------- */
 
@@ -163,12 +186,32 @@ export function TeamPlanningWide() {
                 durationSec: current.event.durationSec ?? null,
                 targetRpe: current.event.targetRpe ?? null,
               };
-        if (current.kind === 'event' && current.athleteId !== cell.athleteId) return;
         const { event } = await create.mutateAsync({ athleteId: cell.athleteId, body: { kind: 'workout', date: cell.date, ...src } });
         offerUndo({ label: `« ${src.name} » ajoutée pour ${athlete.name}`, run: () => remove.mutateAsync({ athleteId: cell.athleteId, eventId: String(event.id) }) });
+      } else if (current.athleteId !== cell.athleteId) {
+        // Vers un autre athlète (maquette X) : la séance est recréée chez lui, puis retirée de l'autre.
+        const from = athletes.find((a) => a.id === current.athleteId);
+        const body = {
+          kind: 'workout' as const,
+          name: current.event.name,
+          description: current.event.description ?? '',
+          sport: sessionSportOf(current.event.sport),
+          startTime: current.event.startTime ?? null,
+          durationSec: current.event.durationSec ?? null,
+          targetRpe: current.event.targetRpe ?? null,
+        };
+        const { event } = await create.mutateAsync({ athleteId: cell.athleteId, body: { ...body, date: cell.date } });
+        await remove.mutateAsync({ athleteId: current.athleteId, eventId: current.event.id });
+        offerUndo({
+          label: `« ${current.event.name} » passée de ${from?.name ?? 'l’athlète'} à ${athlete.name}`,
+          run: async () => {
+            await create.mutateAsync({ athleteId: current.athleteId, body: { ...body, date: current.fromDate } });
+            await remove.mutateAsync({ athleteId: cell.athleteId, eventId: String(event.id) });
+          },
+        });
       } else {
-        // Déplacement : seulement sur la même ligne (même athlète).
-        if (current.athleteId !== cell.athleteId || current.fromDate === cell.date) return;
+        // Déplacement sur la même ligne.
+        if (current.fromDate === cell.date) return;
         const eventId = current.event.id;
         await update.mutateAsync({ athleteId: cell.athleteId, eventId, body: { date: cell.date } });
         offerUndo({ label: `« ${current.event.name} » déplacée`, run: () => update.mutateAsync({ athleteId: cell.athleteId, eventId, body: { date: current.fromDate } }) });
@@ -321,7 +364,13 @@ export function TeamPlanningWide() {
                         {a.days.slice(week * 7, week * 7 + 7).map((day) => {
                           const kind = cellKind(day);
                           const w = day.workouts[0];
-                          const stack = day.workouts.length > 1;
+                          // Compétitions, débriefings et notes : visibles dans la case, à côté des séances.
+                          const extras = [
+                            ...day.races.map((r) => ({ id: r.id, text: `${r.priority ?? 'C'} · ${r.name}`, kind: 'race' as const })),
+                            ...(day.others ?? []).map((o) => ({ id: o.id, text: `${o.startTime ? `${o.startTime} ` : ''}${o.name}`, kind: o.kind })),
+                          ];
+                          const stack = day.workouts.length + extras.length > 1;
+                          const menuProps = cellMenu(a, day.date);
                           const bg = w
                             ? dominantColor(w.description)
                             : kind === 'rest'
@@ -332,12 +381,13 @@ export function TeamPlanningWide() {
                                   ? 'var(--fill-2)'
                                   : 'var(--cell)';
                           const key = `${a.id}|${day.date}`;
-                          const label = `${a.name}, ${dayjs(day.date).format('dddd D MMMM')} : ${w ? day.workouts.map((x) => x.name).join(', ') : kind === 'rest' ? 'repos prescrit' : kind === 'off' ? 'indisponible' : kind === 'extra' ? 'sortie hors plan' : 'libre'}`;
+                          const content = [...day.workouts.map((x) => x.name), ...extras.map((x) => x.text)];
+                          const label = `${a.name}, ${dayjs(day.date).format('dddd D MMMM')} : ${content.length ? content.join(', ') : kind === 'rest' ? 'repos prescrit' : kind === 'off' ? 'indisponible' : kind === 'extra' ? 'sortie hors plan' : 'libre'}`;
                           const dropClass = hover === key ? (canDrop(a, day.date) ? ' drop-ok' : ' drop-no') : '';
                           if (stack) {
                             // Plusieurs séances : une pastille par séance, chacune se glisse ou s'ouvre (double-clic).
                             return (
-                              <div key={key} data-cell={key} className={`wide-cell stack${dropClass}`} title={label} aria-label={label}>
+                              <div key={key} data-cell={key} className={`wide-cell stack${dropClass}`} title={label} aria-label={label} {...menuProps}>
                                 {day.workouts.map((x) => {
                                   const pill = dominantColor(x.description);
                                   return (
@@ -352,17 +402,24 @@ export function TeamPlanningWide() {
                                     </div>
                                   );
                                 })}
+                                {extras.map((x) => (
+                                  <div key={x.id} className={`wide-pill wide-extra ${x.kind}`}>
+                                    {x.text}
+                                  </div>
+                                ))}
                               </div>
                             );
                           }
+                          const only = !w ? extras[0] : undefined;
                           return (
                             <div
                               key={key}
                               data-cell={key}
-                              className={`wide-cell${dropClass}`}
-                              style={{ background: bg, color: w ? textOn(bg) : kind === 'rest' ? 'var(--indigo)' : 'var(--label)', cursor: w ? 'grab' : undefined }}
+                              className={`wide-cell${dropClass}${only ? ` wide-extra ${only.kind}` : ''}`}
+                              style={only ? undefined : { background: bg, color: w ? textOn(bg) : kind === 'rest' ? 'var(--indigo)' : 'var(--label)', cursor: w ? 'grab' : undefined }}
                               title={label}
                               aria-label={label}
+                              {...menuProps}
                               onPointerDown={w ? (e) => startDrag(e, { kind: 'event', athleteId: a.id, event: w, fromDate: day.date, x: e.clientX, y: e.clientY }) : undefined}
                               onDoubleClick={
                                 w
@@ -372,7 +429,7 @@ export function TeamPlanningWide() {
                                     : undefined
                               }
                             >
-                              {w ? `${w.done ? '✓ ' : ''}${shortDuration(w.seconds ?? w.durationSec)}` : kind === 'rest' ? 'Repos' : kind === 'extra' ? '✓' : ''}
+                              {w ? `${w.done ? '✓ ' : ''}${shortDuration(w.seconds ?? w.durationSec)}` : only ? only.text : kind === 'rest' ? 'Repos' : kind === 'extra' ? '✓' : ''}
                             </div>
                           );
                         })}
@@ -446,6 +503,60 @@ export function TeamPlanningWide() {
         </div>
       )}
 
+      {menu && (
+        <>
+          <div aria-hidden style={{ position: 'fixed', inset: 0, zIndex: 30 }} onClick={() => setMenu(null)} onContextMenu={(e) => (e.preventDefault(), setMenu(null))} />
+          <div
+            role="menu"
+            aria-label={`${athletes.find((x) => x.id === menu.athleteId)?.name ?? ''}, ${dayjs(menu.date).format('dddd D MMMM')}`}
+            className="wide-menu"
+            style={{ left: Math.min(menu.x, window.innerWidth - 270), top: Math.min(menu.y, window.innerHeight - 260) }}
+            onKeyDown={(e) => e.key === 'Escape' && setMenu(null)}
+            ref={(el) => el?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()}
+          >
+            {(
+              [
+                ['Ajouter une séance…', () => setAdding({ athleteId: menu.athleteId, date: menu.date, choice: 'Ride' })],
+                ['Ajouter un débriefing…', () => setAdding({ athleteId: menu.athleteId, date: menu.date, choice: 'meeting' })],
+                ['Ajouter une note…', () => setAdding({ athleteId: menu.athleteId, date: menu.date, choice: 'note' })],
+                ['Prescrire du repos…', () => setResting({ athleteId: menu.athleteId, date: menu.date })],
+                [`Ouvrir le calendrier de ${athletes.find((x) => x.id === menu.athleteId)?.name ?? 'l’athlète'}`, () => navigate(`/calendrier?athlete=${encodeURIComponent(menu.athleteId)}`)],
+              ] as Array<[string, () => void]>
+            ).map(([label, run]) => (
+              <button
+                key={label}
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenu(null);
+                  run();
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {adding && (
+        <NewEventSheet
+          athleteId={adding.athleteId}
+          weekStart={startOfWeek(dayjs(adding.date))}
+          defaultDay={dayjs(adding.date)}
+          allowRest
+          initialChoice={adding.choice}
+          onClose={() => setAdding(null)}
+        />
+      )}
+      {resting && (
+        <RestRangeSheet
+          athleteId={resting.athleteId}
+          athleteName={athletes.find((x) => x.id === resting.athleteId)?.name}
+          defaultFrom={resting.date}
+          events={[]}
+          onClose={() => setResting(null)}
+        />
+      )}
       {editing && isPrescribedRest(editing.event) && <RestSheet athleteId={editing.athleteId} event={editing.event} weekStart={weekStart} onClose={() => setEditing(null)} />}
       {editing && !isPrescribedRest(editing.event) && <EditEventSheet athleteId={editing.athleteId} event={editing.event} activityId={editing.activityId} weekStart={weekStart} onClose={() => setEditing(null)} />}
     </div>

@@ -312,6 +312,8 @@ export interface TeamCalendarDay {
     activityId?: string | null;
   }>;
   races: Array<{ id: string; name: string; priority: 'A' | 'B' | 'C' | null }>;
+  /** Débriefings et notes du jour. */
+  others?: Array<{ id: string; kind: 'meeting' | 'note'; name: string; startTime: string | null }>;
   activities: Array<{ id: string; name: string | null; moving_time: number | null; load: number | null }>;
 }
 

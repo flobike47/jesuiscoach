@@ -40,3 +40,10 @@ export function useMediaQuery(query: string): boolean {
   if (!store) stores.set(query, (store = createMediaQueryStore(query)));
   return useSyncExternalStore(store.subscribe, store.getSnapshot, () => false);
 }
+
+/** Grand écran (iPad paysage, ordinateur) : barre latérale, dialogues, vues larges. */
+export const WIDE_QUERY = '(min-width: 1024px)';
+
+export function useWide(): boolean {
+  return useMediaQuery(WIDE_QUERY);
+}

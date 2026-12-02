@@ -690,7 +690,7 @@ textarea.field {
  * décalés par rapport au pointeur.
  */
 .wide-planner {
-  --wide-planner-width: min(1440px, calc(100vw - 48px));
+  --wide-planner-width: min(1440px, calc(100vw - var(--sidebar-w, 0px) - 48px));
   position: relative;
   display: grid;
   grid-template-columns: 280px minmax(0, 1fr);
@@ -783,6 +783,56 @@ textarea.field {
   place-items: center;
   border-radius: 6px;
   cursor: grab;
+}
+.wide-extra {
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 6px;
+  cursor: default;
+}
+.wide-extra.race {
+  background: color-mix(in srgb, var(--orange) 22%, var(--cell));
+  color: var(--orange);
+}
+.wide-extra.meeting {
+  background: color-mix(in srgb, var(--indigo) 22%, var(--cell));
+  color: var(--indigo);
+}
+.wide-extra.note {
+  background: transparent;
+  color: var(--label-2);
+  box-shadow: inset 0 0 0 1px var(--separator);
+}
+.wide-cell:focus-visible {
+  outline: 2px solid var(--tint);
+  outline-offset: 1px;
+}
+.wide-menu {
+  position: fixed;
+  z-index: 31;
+  width: 260px;
+  padding: 5px;
+  border-radius: 12px;
+  background: var(--cell-2);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+}
+.wide-menu button {
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 7px;
+  text-align: left;
+  font-size: 14px;
+  color: var(--label);
+}
+.wide-menu button:hover,
+.wide-menu button:focus-visible {
+  background: var(--tint);
+  color: #fff;
+  outline: none;
 }
 .wide-cell.drop-ok {
   box-shadow: inset 0 0 0 2px var(--tint);
@@ -1019,5 +1069,145 @@ html[data-nav='tab']::view-transition-old(root) { animation: 120ms ease-out both
   .switch,
   .switch::after {
     transition: none;
+  }
+}
+
+/* ============================================================================
+ * Grand écran (≥ 1024 px : iPad paysage, ordinateur) — retours testeurs,
+ * maquettes W, X, Y. Barre latérale à la place des onglets, pages élargies,
+ * feuilles en dialogue centré.
+ * ========================================================================== */
+
+.tab-bar-brand {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --sidebar-w: 232px;
+  }
+  main {
+    margin-left: var(--sidebar-w);
+  }
+  .tab-bar {
+    inset: 0 auto 0 0;
+    width: var(--sidebar-w);
+    height: auto;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 2px;
+    padding: calc(env(safe-area-inset-top, 0px) + 20px) 12px 20px;
+    border-top: 0;
+    border-right: 0.5px solid var(--separator);
+  }
+  .tab-bar-brand {
+    display: block;
+    padding: 0 10px 16px;
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--label);
+  }
+  .tab-bar a {
+    flex: none;
+    flex-direction: row;
+    gap: 10px;
+    min-height: 40px;
+    padding: 0 10px;
+    border-radius: 9px;
+    font-size: 15px;
+    letter-spacing: -0.01em;
+    color: var(--label);
+  }
+  .tab-bar a svg {
+    width: 20px;
+    height: 20px;
+  }
+  .tab-bar a:hover {
+    background: var(--fill);
+  }
+  .tab-bar a.active {
+    background: color-mix(in srgb, var(--tint) 18%, transparent);
+    color: var(--tint);
+  }
+  .page {
+    padding-bottom: 40px;
+  }
+  .page.page--wide {
+    max-width: 1280px;
+    padding-left: 28px;
+    padding-right: 28px;
+  }
+
+  /* Feuille → dialogue centré : pas de poignée ni de geste, Échap ou « Annuler » pour fermer. */
+  .sheet {
+    inset: 50% auto auto 50%;
+    width: min(640px, calc(100vw - var(--sidebar-w) - 64px));
+    max-height: min(86dvh, 900px);
+    margin: 0;
+    border-radius: 14px;
+    transform: translate(-50%, -50%);
+    animation: dialog-in 200ms var(--ease-ios);
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.35);
+  }
+  .sheet-grabber {
+    display: none;
+  }
+
+  /* Calendrier semaine : les sept jours côte à côte (maquette W). */
+  .week-days {
+    display: grid !important;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    align-items: start;
+  }
+  .week-days > .week-day {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .week-days > .week-day > :first-child {
+    flex-direction: row !important;
+    justify-content: center;
+    gap: 6px;
+    padding-top: 0 !important;
+  }
+
+  /* Deux colonnes : bibliothèque | éditeur (maquette Y), fiche athlète. */
+  .split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+  }
+  .split > .split-side {
+    position: sticky;
+    top: calc(env(safe-area-inset-top, 0px) + 56px);
+    max-height: calc(100dvh - 80px);
+    overflow-y: auto;
+  }
+}
+
+/* Éditeur affiché dans la page (colonne de droite) plutôt qu'en feuille. */
+.sheet-inline {
+  border-radius: 14px;
+  background: var(--cell);
+  display: flex;
+  flex-direction: column;
+}
+.sheet-inline .sheet-body {
+  overflow: visible;
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -48%) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%);
+  }
+}
+@media (min-width: 1024px) and (prefers-reduced-motion: reduce) {
+  .sheet {
+    animation: fade-in 150ms ease-out;
   }
 }

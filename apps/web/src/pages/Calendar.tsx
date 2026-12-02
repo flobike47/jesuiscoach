@@ -21,7 +21,7 @@ import { parseWorkout, workoutStats } from '@/lib/workout';
 import { byTime, eventTime, formatMinutes, isEndurance, sessionSportOf } from '@/lib/sessionType';
 import { EntryIcon } from '@/components/calendar/SessionFields';
 import { WorkoutProfile } from '@/components/workout/StructureEditor';
-import { useMediaQuery } from '@/lib/mediaQuery';
+import { useWide } from '@/lib/mediaQuery';
 import { setNavDirection } from '@/lib/navTransition';
 import { useActivityLink } from '@/hooks/useActivityLink';
 import { isMeeting, isPlainNote, isPrescribedRest, prescribedRestDays } from '@/lib/restDay';
@@ -38,7 +38,7 @@ export default function Calendar() {
  */
 export function CalendarView({ fixed, account }: { fixed?: { id: string; title: string }; account?: boolean }) {
   const [searchParams, setSearchParams] = useSearchParams();
-  const isWideScreen = useMediaQuery('(min-width: 1024px)');
+  const isWideScreen = useWide();
   const team = useTeam(!fixed);
   const athletes = useMemo(() => [...(team.data?.athletes ?? [])].sort((a, b) => a.name.localeCompare(b.name, 'fr')), [team.data]);
   const [picked, setPicked] = useState<string | null>(() => searchParams.get('athlete'));
@@ -155,6 +155,7 @@ export function CalendarView({ fixed, account }: { fixed?: { id: string; title: 
 
   return (
     <Page
+      wide
       title={fixed?.title ?? 'Calendrier'}
       account={account ?? !fixed}
       actions={
@@ -237,14 +238,15 @@ export function CalendarView({ fixed, account }: { fixed?: { id: string; title: 
             </div>
           )}
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, margin: '16px 0' }}>
+          {/* Une colonne par jour sur grand écran (styles.css, .week-days). */}
+          <div className="week-days" style={{ display: 'flex', flexDirection: 'column', gap: 8, margin: '16px 0' }}>
             {days.map(({ d, key, planned, meetings, races, notes, rests, done }) => {
               const status = care.data ? dayStatus(key, care.data) : null;
               const isToday = key === today;
               const hasEvents = planned.length > 0 || meetings.length > 0 || races.length > 0 || notes.length > 0 || rests.length > 0;
 
               return (
-                <div key={key} style={{ display: 'grid', gridTemplateColumns: '44px minmax(0, 1fr) 36px', gap: 8, alignItems: 'start' }}>
+                <div key={key} className="week-day" style={{ display: 'grid', gridTemplateColumns: '44px minmax(0, 1fr) 36px', gap: 8, alignItems: 'start' }}>
                   {/* Colonne gauche : jour et numéro */}
                   <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', paddingTop: 10, fontSize: 12, color: 'var(--label-2)' }}>
                     <div style={{ fontSize: 12 }}>{dayShort(key)}</div>

@@ -8,6 +8,7 @@ import { useGroups, useTeamCalendar } from '@/hooks/useTeamPlanning';
 import { suggestForWeek } from '@/lib/suggestWeek';
 import { Cell, Page, Section, Segmented } from '@/components/ios';
 import { useSeriesMutations, useTeamSeries } from '@/hooks/useCalendarData';
+import { useWide } from '@/lib/mediaQuery';
 import { SESSION_SPORT_LABELS } from '@/lib/sessionType';
 import { WEEKDAY_NAMES } from '@/lib/recurrence';
 import type { TeamSeries } from '@/services/calendarApi';
@@ -129,6 +130,8 @@ function SeriesList({ onNew }: { onNew: () => void }) {
 /** Écran « Séances » (maquette V) : la bibliothèque de séances, les programmes et les récurrences en cours. */
 export default function Workouts() {
   const [searchParams, setSearchParams] = useSearchParams();
+  // Grand écran (maquette Y) : l'éditeur s'ouvre à droite de la bibliothèque, pas en feuille.
+  const wide = useWide();
   const tab: Tab = (['programmes', 'recurrences'] as const).find((t) => t === searchParams.get('onglet')) ?? 'seances';
   const setTab = (t: Tab) =>
     setSearchParams((p) => {
@@ -176,7 +179,7 @@ export default function Workouts() {
     setEditing({ key: `new-${Date.now()}`, name: 'Nouvelle séance', description: quick ? '' : STARTERS[sport], sport, quick });
 
   return (
-    <Page title="Séances" account>
+    <Page title="Séances" account wide={wide && tab === 'seances'}>
       <div style={{ marginBottom: 12 }}>
         <Segmented<Tab>
           label="Bibliothèque"
@@ -191,132 +194,146 @@ export default function Workouts() {
       </div>
 
       {tab === 'seances' && (
-        <>
-          <label className="search-field">
-            <Search size={17} color="var(--label-2)" aria-hidden />
-            <input type="search" aria-label="Rechercher une séance" placeholder="« seuil », « sprints », « récup »" value={search} onChange={(e) => setSearch(e.target.value)} />
-          </label>
+        <div className={wide ? 'split' : undefined}>
+          <div>
+            <label className="search-field">
+              <Search size={17} color="var(--label-2)" aria-hidden />
+              <input type="search" aria-label="Rechercher une séance" placeholder="« seuil », « sprints », « récup »" value={search} onChange={(e) => setSearch(e.target.value)} />
+            </label>
 
-          <div className="chips" role="group" aria-label="Sport">
-            {(['Ride', 'Run', 'Swim'] as const).map((s) => {
-              const Icon = SPORT_ICONS[s];
-              return (
-                <button key={s} type="button" className={sport === s ? 'chip active' : 'chip'} aria-pressed={sport === s} onClick={() => (setSport(s), setKind(null))}>
-                  <Icon size={16} aria-hidden />
-                  {SPORT_LABELS[s]}
-                </button>
-              );
-            })}
-          </div>
-          {kinds.length > 1 && (
-            <div className="chips" role="group" aria-label="Type de séance">
-              <button type="button" className={kind == null ? 'chip active' : 'chip'} aria-pressed={kind == null} onClick={() => setKind(null)}>
-                Toutes
-              </button>
-              {kinds.map((k) => (
-                <button key={k} type="button" className={kind === k ? 'chip active' : 'chip'} aria-pressed={kind === k} onClick={() => setKind(kind === k ? null : k)}>
-                  {kindLabel(k)}
-                </button>
-              ))}
-            </div>
-          )}
-
-          <h2 className="section-header">Créer</h2>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
-            <button type="button" className="card pressable create-card" onClick={() => create(true)}>
-              <Type size={22} color="var(--blue)" aria-hidden />
-              <b>En une ligne</b>
-              <span className="footnote secondary">« 3x12 SS r4 »</span>
-            </button>
-            <button type="button" className="card pressable create-card" onClick={() => create(false)}>
-              <BarChart3 size={22} color="var(--yellow)" aria-hidden />
-              <b>En blocs</b>
-              <span className="footnote secondary">palier par palier</span>
-            </button>
-            <button type="button" className="card pressable create-card" onClick={() => setFromActivity(true)}>
-              <Activity size={22} color="var(--green)" aria-hidden />
-              <b>D’une sortie</b>
-              <span className="footnote secondary">ses intervalles</span>
-            </button>
-          </div>
-
-          {suggestion && suggested && (
-            <>
-              <h2 className="section-header">Suggéré cette semaine</h2>
-              <div className="card" style={{ display: 'grid', gap: 10 }}>
-                <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-                  <Sparkles size={20} color="var(--purple)" aria-hidden style={{ flex: 'none', marginTop: 2 }} />
-                  <p style={{ margin: 0, fontSize: 15, lineHeight: 1.4 }}>{suggestion.message}</p>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12, background: 'var(--fill)', borderRadius: 12, padding: '10px 12px' }}>
-                  <span style={{ width: 90, flex: 'none' }}>
-                    <WorkoutProfile steps={parseWorkout(suggested.description)} sport={suggested.sport} height={26} />
-                  </span>
-                  <span style={{ flex: 1, minWidth: 0 }}>
-                    <b style={{ display: 'block', fontSize: 15 }}>{suggested.name}</b>
-                    <span className="footnote secondary tabular-nums">{statsLine(suggested.description)}</span>
-                  </span>
-                  <button type="button" onClick={() => open(suggested, true, suggestion.athleteIds)} style={{ color: 'var(--tint)', fontWeight: 600, minHeight: 44 }}>
-                    Planifier
+            <div className="chips" role="group" aria-label="Sport">
+              {(['Ride', 'Run', 'Swim'] as const).map((s) => {
+                const Icon = SPORT_ICONS[s];
+                return (
+                  <button key={s} type="button" className={sport === s ? 'chip active' : 'chip'} aria-pressed={sport === s} onClick={() => (setSport(s), setKind(null))}>
+                    <Icon size={16} aria-hidden />
+                    {SPORT_LABELS[s]}
                   </button>
-                </div>
-              </div>
-            </>
-          )}
-
-          {favorites.length > 0 && (
-            <>
-              <h2 className="section-header">Favoris</h2>
-              <div className="scroller">
-                {favorites.map((e) => (
-                  <button key={e.key} type="button" className="card pressable fav-card" onClick={() => open(e)}>
-                    <WorkoutProfile steps={parseWorkout(e.description)} sport={e.sport} height={26} />
-                    <b>{e.name}</b>
-                    <span className="footnote secondary tabular-nums">
-                      {formatDuration(workoutStats(parseWorkout(e.description)).seconds)}
-                      {sent(e.saved?.sentCount ?? 0)}
-                    </span>
+                );
+              })}
+            </div>
+            {kinds.length > 1 && (
+              <div className="chips" role="group" aria-label="Type de séance">
+                <button type="button" className={kind == null ? 'chip active' : 'chip'} aria-pressed={kind == null} onClick={() => setKind(null)}>
+                  Toutes
+                </button>
+                {kinds.map((k) => (
+                  <button key={k} type="button" className={kind === k ? 'chip active' : 'chip'} aria-pressed={kind === k} onClick={() => setKind(kind === k ? null : k)}>
+                    {kindLabel(k)}
                   </button>
                 ))}
               </div>
-            </>
-          )}
+            )}
 
-          <Section header={kind ? kindLabel(kind) : 'Toutes'} footer={visible.length === 0 ? 'Aucune séance pour ce filtre.' : 'Les % sont relatifs à la FTP, à la FC seuil ou à l’allure seuil de chaque athlète.'}>
-            {visible.map((e, i) => (
-              <SwipeRow key={e.key} actionLabel="Planifier" onAction={() => open(e, true)}>
-              <div className="cell" style={{ padding: 0, borderTop: i ? '0.5px solid var(--separator)' : undefined }}>
-                <button type="button" onClick={() => open(e)} style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0 10px 16px', textAlign: 'left' }}>
-                  <span style={{ width: 56, flex: 'none' }}>
-                    <WorkoutProfile steps={parseWorkout(e.description)} sport={e.sport} height={22} />
-                  </span>
-                  <span style={{ flex: 1, minWidth: 0 }}>
-                    <span className="cell-title" style={{ display: 'block' }}>{e.name}</span>
-                    <span className="cell-subtitle tabular-nums" style={{ display: 'block' }}>
-                      {statsLine(e.description)}
-                      {e.saved ? sent(e.saved.sentCount) : e.source ? ` · ${e.source}` : ''}
+            <h2 className="section-header">Créer</h2>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
+              <button type="button" className="card pressable create-card" onClick={() => create(true)}>
+                <Type size={22} color="var(--blue)" aria-hidden />
+                <b>En une ligne</b>
+                <span className="footnote secondary">« 3x12 SS r4 »</span>
+              </button>
+              <button type="button" className="card pressable create-card" onClick={() => create(false)}>
+                <BarChart3 size={22} color="var(--yellow)" aria-hidden />
+                <b>En blocs</b>
+                <span className="footnote secondary">palier par palier</span>
+              </button>
+              <button type="button" className="card pressable create-card" onClick={() => setFromActivity(true)}>
+                <Activity size={22} color="var(--green)" aria-hidden />
+                <b>D’une sortie</b>
+                <span className="footnote secondary">ses intervalles</span>
+              </button>
+            </div>
+
+            {suggestion && suggested && (
+              <>
+                <h2 className="section-header">Suggéré cette semaine</h2>
+                <div className="card" style={{ display: 'grid', gap: 10 }}>
+                  <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+                    <Sparkles size={20} color="var(--purple)" aria-hidden style={{ flex: 'none', marginTop: 2 }} />
+                    <p style={{ margin: 0, fontSize: 15, lineHeight: 1.4 }}>{suggestion.message}</p>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, background: 'var(--fill)', borderRadius: 12, padding: '10px 12px' }}>
+                    <span style={{ width: 90, flex: 'none' }}>
+                      <WorkoutProfile steps={parseWorkout(suggested.description)} sport={suggested.sport} height={26} />
                     </span>
-                  </span>
-                </button>
-                {e.saved ? (
-                  <button
-                    type="button"
-                    aria-label={e.saved.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
-                    aria-pressed={e.saved.favorite}
-                    onClick={() => toggleFav.mutate({ id: e.saved!.id, favorite: !e.saved!.favorite })}
-                    style={{ minWidth: 44, minHeight: 44, display: 'grid', placeItems: 'center', marginRight: 6 }}
-                  >
-                    <Star size={20} fill={e.saved.favorite ? 'var(--orange)' : 'none'} color={e.saved.favorite ? 'var(--orange)' : 'var(--label-3)'} aria-hidden />
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <b style={{ display: 'block', fontSize: 15 }}>{suggested.name}</b>
+                      <span className="footnote secondary tabular-nums">{statsLine(suggested.description)}</span>
+                    </span>
+                    <button type="button" onClick={() => open(suggested, true, suggestion.athleteIds)} style={{ color: 'var(--tint)', fontWeight: 600, minHeight: 44 }}>
+                      Planifier
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+
+            {favorites.length > 0 && (
+              <>
+                <h2 className="section-header">Favoris</h2>
+                <div className="scroller">
+                  {favorites.map((e) => (
+                    <button key={e.key} type="button" className="card pressable fav-card" onClick={() => open(e)}>
+                      <WorkoutProfile steps={parseWorkout(e.description)} sport={e.sport} height={26} />
+                      <b>{e.name}</b>
+                      <span className="footnote secondary tabular-nums">
+                        {formatDuration(workoutStats(parseWorkout(e.description)).seconds)}
+                        {sent(e.saved?.sentCount ?? 0)}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+
+            <Section header={kind ? kindLabel(kind) : 'Toutes'} footer={visible.length === 0 ? 'Aucune séance pour ce filtre.' : 'Les % sont relatifs à la FTP, à la FC seuil ou à l’allure seuil de chaque athlète.'}>
+              {visible.map((e, i) => (
+                <SwipeRow key={e.key} actionLabel="Planifier" onAction={() => open(e, true)}>
+                <div className="cell" style={{ padding: 0, borderTop: i ? '0.5px solid var(--separator)' : undefined }}>
+                  <button type="button" onClick={() => open(e)} style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0 10px 16px', textAlign: 'left' }}>
+                    <span style={{ width: 56, flex: 'none' }}>
+                      <WorkoutProfile steps={parseWorkout(e.description)} sport={e.sport} height={22} />
+                    </span>
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <span className="cell-title" style={{ display: 'block' }}>{e.name}</span>
+                      <span className="cell-subtitle tabular-nums" style={{ display: 'block' }}>
+                        {statsLine(e.description)}
+                        {e.saved ? sent(e.saved.sentCount) : e.source ? ` · ${e.source}` : ''}
+                      </span>
+                    </span>
                   </button>
-                ) : (
-                  <span style={{ width: 16 }} />
-                )}
-              </div>
-              </SwipeRow>
-            ))}
-          </Section>
-          {library.isError && <p className="section-footer">Bibliothèque Intervals.icu indisponible pour le moment.</p>}
-        </>
+                  {e.saved ? (
+                    <button
+                      type="button"
+                      aria-label={e.saved.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+                      aria-pressed={e.saved.favorite}
+                      onClick={() => toggleFav.mutate({ id: e.saved!.id, favorite: !e.saved!.favorite })}
+                      style={{ minWidth: 44, minHeight: 44, display: 'grid', placeItems: 'center', marginRight: 6 }}
+                    >
+                      <Star size={20} fill={e.saved.favorite ? 'var(--orange)' : 'none'} color={e.saved.favorite ? 'var(--orange)' : 'var(--label-3)'} aria-hidden />
+                    </button>
+                  ) : (
+                    <span style={{ width: 16 }} />
+                  )}
+                </div>
+                </SwipeRow>
+              ))}
+            </Section>
+            {library.isError && <p className="section-footer">Bibliothèque Intervals.icu indisponible pour le moment.</p>}
+          </div>
+          {wide && (
+            <div className="split-side">
+              {editing ? (
+                <WorkoutComposer key={editing.key} draft={editing} onClose={() => setEditing(null)} inline />
+              ) : (
+                <div className="card" style={{ textAlign: 'center', padding: '40px 20px' }}>
+                  <div className="headline">Choisis une séance</div>
+                  <p className="footnote secondary" style={{ margin: '6px 0 0' }}>ou crée-en une : elle s’ouvre ici, à côté de la bibliothèque.</p>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       )}
 
       {tab === 'programmes' && (
@@ -341,7 +358,7 @@ export default function Workouts() {
 
       {tab === 'recurrences' && <SeriesList onNew={() => setRecurring(true)} />}
 
-      {editing && <WorkoutComposer key={editing.key} draft={editing} onClose={() => setEditing(null)} />}
+      {editing && !(wide && tab === 'seances') && <WorkoutComposer key={editing.key} draft={editing} onClose={() => setEditing(null)} />}
       {fromActivity && (
         <FromActivitySheet
           onClose={() => setFromActivity(false)}

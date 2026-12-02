@@ -28,7 +28,7 @@ export default function TeamTrends() {
   return (
     <>
       <PullIndicator pullPosition={pullPosition} isRefreshing={isRefreshing} />
-      <Page title="Tendances" back={{ to: '/equipe', label: 'Équipe' }}>
+      <Page wide title="Tendances" back={{ to: '/equipe', label: 'Équipe' }}>
         <section aria-labelledby="fitness-groupe">
           <h2 id="fitness-groupe" className="section-header" style={{ margin: '16px 0 6px' }}>
             Fitness du groupe · 90 jours

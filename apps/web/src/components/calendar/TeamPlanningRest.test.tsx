@@ -30,12 +30,7 @@ function athlete(id: string, name: string, restOnTuesday = false): TeamCalendarA
     workouts: [],
     races: [],
     activities: [],
-    useSeriesMutations: () => ({
-    create: { mutateAsync: vi.fn(), isPending: false },
-    update: { mutateAsync: vi.fn(), isPending: false },
-    stop: { mutateAsync: vi.fn(), isPending: false },
-  }),
-}));
+  }));
   return { id, name, ftp: 250, form: -5, groupIds: [], error: null, days, load: { planned: 0, done: 0, usual: null } };
 }
 
