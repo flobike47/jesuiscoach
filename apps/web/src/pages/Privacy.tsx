@@ -7,8 +7,8 @@ import { H2, LegalDivider, LegalPage, List, Mail, OWNER, P, SITE } from '@/compo
  * réellement : à mettre à jour (avec la date) dès qu'un traitement change.
  */
 
-const UPDATED_FR = '30 novembre 2026';
-const UPDATED_EN = 'November 30, 2026';
+const UPDATED_FR = '2 décembre 2026';
+const UPDATED_EN = 'December 2, 2026';
 
 export default function Privacy() {
   return (
@@ -52,10 +52,12 @@ export default function Privacy() {
               est gardé 30 jours.
             </>,
             <>
-              <strong>Calendrier et objectifs</strong> : séances, compétitions (priorité, distance, objectif), notes, jours de
-              repos et objectifs (valeur visée, échéance, note), créés dans l'app par toi ou ton coach, ou importés
-              d'Intervals.icu. Ils sont conservés dans l'app tant que ton compte existe ; les séances, compétitions, notes et
-              jours de repos sont recopiés dans ton calendrier Intervals.icu, les objectifs restent dans l'app.
+              <strong>Calendrier et objectifs</strong> : séances (vélo, course, natation, renfo, mobilité… avec leur heure
+              facultative, et pour la renfo ou la mobilité une durée et un effort visé), compétitions (priorité, distance,
+              objectif), débriefings avec ton coach, notes, jours de repos et objectifs (valeur visée, échéance, note), créés
+              dans l'app par toi ou ton coach, ou importés d'Intervals.icu. Ils sont conservés dans l'app tant que ton compte
+              existe ; les séances, compétitions, débriefings, notes et jours de repos sont recopiés dans ton calendrier
+              Intervals.icu (un débriefing comme une note). La durée et l'effort visés restent dans l'app, comme les objectifs.
             </>,
             <>
               <strong>Ressenti saisi dans l'app</strong> : humeur, effort perçu et note libre, conservés jusqu'à la
@@ -235,10 +237,12 @@ export default function Privacy() {
               notified are kept for 30 days.
             </>,
             <>
-              <strong>Calendar and goals</strong>: workouts, races (priority, distance, target), notes, rest days and goals
-              (target value, due date, note), created in the app by you or your coach, or imported from Intervals.icu. They
-              are kept in the app as long as your account exists; workouts, races, notes and rest days are copied to your
-              Intervals.icu calendar, goals stay in the app.
+              <strong>Calendar and goals</strong>: workouts (ride, run, swim, strength, mobility… with an optional start time,
+              and for strength or mobility a duration and a target effort), races (priority, distance, target), debriefs with
+              your coach, notes, rest days and goals (target value, due date, note), created in the app by you or your coach,
+              or imported from Intervals.icu. They are kept in the app as long as your account exists; workouts, races,
+              debriefs, notes and rest days are copied to your Intervals.icu calendar (a debrief as a note). The target duration
+              and effort stay in the app, as do goals.
             </>,
             <>
               <strong>Check-ins entered in the app</strong>: mood, perceived effort and free-text note, kept until account
