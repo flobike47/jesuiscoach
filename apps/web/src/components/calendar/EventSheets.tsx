@@ -261,6 +261,8 @@ export function NewEventSheet({ athleteId, weekStart, defaultDay, onClose, allow
   const [km, setKm] = useState<number | null>(null);
   const [goalText, setGoalText] = useState('');
   const [error, setError] = useState<string | null>(null);
+  /** Dernier ajout quand on enchaîne (« Enregistrer et en ajouter une autre »). */
+  const [added, setAdded] = useState<string | null>(null);
   const isSession = (SESSION_SPORTS as readonly string[]).includes(choice);
   const sport = isSession ? (choice as SessionSport) : null;
 
@@ -271,8 +273,10 @@ export function NewEventSheet({ athleteId, weekStart, defaultDay, onClose, allow
     setChoice(next);
   };
 
-  const save = async () => {
+  /** `again` : la feuille reste ouverte, même jour et même type, champs vidés. */
+  const save = async (again = false) => {
     setError(null);
+    setAdded(null);
     // Un repos sans nom s'appelle « Repos » (le BFF le nomme).
     if (!name.trim() && choice !== 'rest') return setError('Le nom est requis.');
     const kind = sport ? 'workout' : (choice as Exclude<EntryChoice, SessionSport>);
@@ -286,7 +290,15 @@ export function NewEventSheet({ athleteId, weekStart, defaultDay, onClose, allow
     if (kind === 'note' || kind === 'rest' || kind === 'meeting') Object.assign(body, { description: description || null });
     try {
       await create.mutateAsync({ athleteId, body });
-      onClose();
+      if (!again) return onClose();
+      setAdded(body.name || 'Repos');
+      setName('');
+      setDescription('');
+      setTime('');
+      setMinutes(null);
+      setEffort(null);
+      setKm(null);
+      setGoalText('');
     } catch (e) {
       setError((e as Error).message);
     }
@@ -298,7 +310,7 @@ export function NewEventSheet({ athleteId, weekStart, defaultDay, onClose, allow
       onClose={onClose}
       title="Ajouter"
       action={
-        <button type="button" onClick={save} disabled={create.isPending} style={{ color: 'var(--tint)', fontWeight: 600, minHeight: 44 }}>
+        <button type="button" onClick={() => save()} disabled={create.isPending} style={{ color: 'var(--tint)', fontWeight: 600, minHeight: 44 }}>
           {create.isPending ? 'Envoi…' : 'OK'}
         </button>
       }
@@ -368,6 +380,17 @@ export function NewEventSheet({ athleteId, weekStart, defaultDay, onClose, allow
 
       <h3 className="section-header">Date</h3>
       <DayPicker weekStart={weekStart} value={date} onChange={setDate} />
+
+      <div className="group" style={{ marginTop: 20 }}>
+        <button type="button" className="cell" onClick={() => save(true)} disabled={create.isPending} style={{ color: 'var(--tint)', justifyContent: 'center', fontWeight: 600 }}>
+          Enregistrer et en ajouter une autre
+        </button>
+      </div>
+      {added && (
+        <p role="status" className="footnote" style={{ color: 'var(--green)', margin: '8px 4px 0' }}>
+          « {added} » ajoutée le {dayjs(date).format('D MMMM')}. Ajoute la suivante.
+        </p>
+      )}
 
       {error && (
         <p role="alert" className="footnote" style={{ color: 'var(--red)', margin: '12px 4px 0' }}>

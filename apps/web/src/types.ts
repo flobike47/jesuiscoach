@@ -293,7 +293,20 @@ export interface TeamCalendarDay {
   availability: 'repos' | 'indisponible' | null;
   /** Repos prescrit par le coach (distinct du repos habituel des disponibilités). Toujours renvoyé par le BFF. */
   rest?: { id: string; name: string; description: string | null } | null;
-  workouts: Array<{ id: string; name: string; description: string | null; sport: string | null; load: number | null; seconds: number | null; done: boolean; activityId?: string | null }>;
+  workouts: Array<{
+    id: string;
+    name: string;
+    description: string | null;
+    sport: string | null;
+    load: number | null;
+    seconds: number | null;
+    /** Heure (HH:MM), durée saisie et effort visé (séances libres : renfo, mobilité…). */
+    startTime?: string | null;
+    durationSec?: number | null;
+    targetRpe?: number | null;
+    done: boolean;
+    activityId?: string | null;
+  }>;
   races: Array<{ id: string; name: string; priority: 'A' | 'B' | 'C' | null }>;
   activities: Array<{ id: string; name: string | null; moving_time: number | null; load: number | null }>;
 }

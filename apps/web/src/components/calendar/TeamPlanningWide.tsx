@@ -154,7 +154,15 @@ export function TeamPlanningWide() {
         const src =
           current.kind === 'library'
             ? { name: current.item.name, description: current.item.description, sport: current.item.sport }
-            : { name: current.event.name, description: current.event.description ?? '', sport: sessionSportOf(current.event.sport) };
+            : {
+                name: current.event.name,
+                description: current.event.description ?? '',
+                sport: sessionSportOf(current.event.sport),
+                // Une renfo dupliquée garde sa durée, son effort et son heure.
+                startTime: current.event.startTime ?? null,
+                durationSec: current.event.durationSec ?? null,
+                targetRpe: current.event.targetRpe ?? null,
+              };
         if (current.kind === 'event' && current.athleteId !== cell.athleteId) return;
         const { event } = await create.mutateAsync({ athleteId: cell.athleteId, body: { kind: 'workout', date: cell.date, ...src } });
         offerUndo({ label: `« ${src.name} » ajoutée pour ${athlete.name}`, run: () => remove.mutateAsync({ athleteId: cell.athleteId, eventId: String(event.id) }) });
@@ -313,6 +321,7 @@ export function TeamPlanningWide() {
                         {a.days.slice(week * 7, week * 7 + 7).map((day) => {
                           const kind = cellKind(day);
                           const w = day.workouts[0];
+                          const stack = day.workouts.length > 1;
                           const bg = w
                             ? dominantColor(w.description)
                             : kind === 'rest'
@@ -323,12 +332,34 @@ export function TeamPlanningWide() {
                                   ? 'var(--fill-2)'
                                   : 'var(--cell)';
                           const key = `${a.id}|${day.date}`;
-                          const label = `${a.name}, ${dayjs(day.date).format('dddd D MMMM')} : ${w ? w.name : kind === 'rest' ? 'repos prescrit' : kind === 'off' ? 'indisponible' : kind === 'extra' ? 'sortie hors plan' : 'libre'}`;
+                          const label = `${a.name}, ${dayjs(day.date).format('dddd D MMMM')} : ${w ? day.workouts.map((x) => x.name).join(', ') : kind === 'rest' ? 'repos prescrit' : kind === 'off' ? 'indisponible' : kind === 'extra' ? 'sortie hors plan' : 'libre'}`;
+                          const dropClass = hover === key ? (canDrop(a, day.date) ? ' drop-ok' : ' drop-no') : '';
+                          if (stack) {
+                            // Plusieurs séances : une pastille par séance, chacune se glisse ou s'ouvre (double-clic).
+                            return (
+                              <div key={key} data-cell={key} className={`wide-cell stack${dropClass}`} title={label} aria-label={label}>
+                                {day.workouts.map((x) => {
+                                  const pill = dominantColor(x.description);
+                                  return (
+                                    <div
+                                      key={x.id}
+                                      className="wide-pill"
+                                      style={{ background: pill, color: textOn(pill) }}
+                                      onPointerDown={(e) => startDrag(e, { kind: 'event', athleteId: a.id, event: x, fromDate: day.date, x: e.clientX, y: e.clientY })}
+                                      onDoubleClick={() => setEditing({ athleteId: a.id, event: teamWorkoutAsEvent(x, day.date), activityId: x.activityId })}
+                                    >
+                                      {`${x.done ? '✓ ' : ''}${shortDuration(x.seconds ?? x.durationSec)}`}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            );
+                          }
                           return (
                             <div
                               key={key}
                               data-cell={key}
-                              className={hover === key ? (canDrop(a, day.date) ? 'wide-cell drop-ok' : 'wide-cell drop-no') : 'wide-cell'}
+                              className={`wide-cell${dropClass}`}
                               style={{ background: bg, color: w ? textOn(bg) : kind === 'rest' ? 'var(--indigo)' : 'var(--label)', cursor: w ? 'grab' : undefined }}
                               title={label}
                               aria-label={label}
@@ -341,7 +372,7 @@ export function TeamPlanningWide() {
                                     : undefined
                               }
                             >
-                              {w ? `${w.done ? '✓ ' : ''}${shortDuration(w.seconds)}` : kind === 'rest' ? 'Repos' : kind === 'extra' ? '✓' : ''}
+                              {w ? `${w.done ? '✓ ' : ''}${shortDuration(w.seconds ?? w.durationSec)}` : kind === 'rest' ? 'Repos' : kind === 'extra' ? '✓' : ''}
                             </div>
                           );
                         })}
@@ -395,6 +426,7 @@ export function TeamPlanningWide() {
             {preview.overload ? ' · au-delà de l’habitude' : ''}
           </div>
           {preview.intenseEve && <div style={{ color: 'var(--orange)' }}>Séance intense la veille.</div>}
+          {preview.sameDay > 0 && <div style={{ color: 'var(--label-2)' }}>S'ajoute à {preview.sameDay === 1 ? 'la séance' : `${preview.sameDay} séances`} déjà prévue{preview.sameDay > 1 ? 's' : ''} ce jour.</div>}
         </div>
       )}
 

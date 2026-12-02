@@ -6,8 +6,7 @@ import { useMe, useSaveCheckin, useToday } from '@/hooks/useCoach';
 import { formatDuration, formatLoad, dayShort } from '@/lib/format';
 import { TodayWorkoutCard } from '@/components/workout/TodayCard';
 import { EntryIcon } from '@/components/calendar/SessionFields';
-import { isEndurance, SESSION_SPORT_LABELS, sessionSportOf } from '@/lib/sessionType';
-import type { Sport } from '@/lib/workout';
+import { byTime, eventTime, isEndurance, SESSION_SPORT_LABELS, sessionSportOf } from '@/lib/sessionType';
 import type { Checkin } from '@/types';
 
 /** « mardi 24 novembre » → « Mardi 24 novembre » (CSS capitalize mettrait une capitale à chaque mot). */
@@ -55,32 +54,31 @@ export default function Today() {
             </div>
           )}
 
-          {/* Carte séance du jour (ou libre sans séance) */}
-          {data.workouts.length > 0 && isEndurance(sessionSportOf(data.workouts[0].type)) && (
-            <TodayWorkoutCard
-              workout={data.workouts[0]}
-              activity={data.activitiesToday.length > 0 ? data.activitiesToday[0] : undefined}
-              ftp={data.ftp}
-              sport={sessionSportOf(data.workouts[0].type) as Sport}
-              athleteId={me.data?.athleteId}
-            />
-          )}
-
-          {/* Renfo, mobilité, autre : des consignes en texte, pas de paliers à suivre. */}
-          {data.workouts.length > 0 && !isEndurance(sessionSportOf(data.workouts[0].type)) && (
-            <article className="card" style={{ marginBottom: 12 }}>
-              <div className="caption" style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--purple)' }}>
-                <EntryIcon choice={sessionSportOf(data.workouts[0].type)} size={14} color="currentColor" />
-                {SESSION_SPORT_LABELS[sessionSportOf(data.workouts[0].type)]} · de ton coach
-              </div>
-              <div className="title-2" style={{ marginTop: 6 }}>{data.workouts[0].name ?? 'Séance'}</div>
-              {data.workouts[0].description && (
-                <p style={{ whiteSpace: 'pre-wrap', margin: '8px 0 0', fontSize: 15 }}>
-                  {data.workouts[0].description}
-                </p>
-              )}
-            </article>
-          )}
+          {/* Une carte par séance du jour (plusieurs séances possibles : matin, soir, renfo…). */}
+          {byTime(data.workouts).map((w, i, list) => {
+            const sport = sessionSportOf(w.type);
+            // Sortie qui la réalise : avec une seule séance, la sortie du jour ; avec plusieurs,
+            // les sorties dans l'ordre des séances faites.
+            const doneList = list.filter((x) => data.doneEventIds.includes(String(x.id)));
+            const k = doneList.indexOf(w);
+            const activity = list.length === 1 ? data.activitiesToday[0] : k >= 0 ? data.activitiesToday[k] : undefined;
+            const time = eventTime(w);
+            if (isEndurance(sport)) {
+              return <TodayWorkoutCard key={String(w.id ?? i)} workout={w} activity={activity} ftp={data.ftp} sport={sport} athleteId={me.data?.athleteId} />;
+            }
+            // Renfo, mobilité, autre : des consignes en texte, pas de paliers à suivre.
+            return (
+              <article key={String(w.id ?? i)} className="card" style={{ marginBottom: 12 }}>
+                <div className="caption" style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--purple)' }}>
+                  <EntryIcon choice={sport} size={14} color="currentColor" />
+                  {SESSION_SPORT_LABELS[sport]}
+                  {time ? ` · ${time}` : ''} · de ton coach
+                </div>
+                <div className="title-2" style={{ marginTop: 6 }}>{w.name ?? 'Séance'}</div>
+                {w.description && <p style={{ whiteSpace: 'pre-wrap', margin: '8px 0 0', fontSize: 15 }}>{w.description}</p>}
+              </article>
+            );
+          })}
 
           {/* Sortie libre sans séance prévue */}
           {data.workouts.length === 0 && data.activitiesToday.length > 0 && (

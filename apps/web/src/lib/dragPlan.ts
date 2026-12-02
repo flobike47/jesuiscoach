@@ -15,7 +15,7 @@ export interface WeekLoadData {
 /**
  * Calcule l'évolution de la charge semaine après ajout d'une séance.
  * @param athlete Athlète avec load.planned et days[]
- * @param weekIndex 0-6 (semaine 1) ou 7-13 (semaine 2)
+ * @param weekIndex Index du jour dans la période (0-27) : on prend sa semaine
  * @param addedLoad Charge de la séance à ajouter
  * @returns { before, after, pct : pourcentage d'augmentation }
  */
@@ -24,7 +24,8 @@ export function weekLoadAfter(
   weekIndex: number,
   addedLoad: number,
 ): WeekLoadData {
-  const startIdx = weekIndex <= 6 ? 0 : 7;
+  // Semaine du jour visé : 0-6, 7-13, 14-20, 21-27 (vues 1, 2 ou 4 semaines).
+  const startIdx = Math.floor(Math.max(0, weekIndex) / 7) * 7;
   const endIdx = startIdx + 7;
   const daysInWeek = athlete.days.slice(startIdx, endIdx);
 
@@ -56,25 +57,22 @@ export function intenseEve(athlete: TeamCalendarAthlete, date: string): boolean 
   const prevDay = athlete.days.find((d) => d.date === prevDate);
   if (!prevDay || prevDay.workouts.length === 0) return false;
 
-  // Vérifier si la séance de la veille est orange/rouge
-  // Utilise dominantColor qui retourne une couleur CSS variable
-  const color = dominantColor(prevDay.workouts[0].description);
-  return color === 'var(--orange)' || color === 'var(--red)';
+  // Une des séances de la veille est orange/rouge (dominantColor renvoie une variable CSS).
+  return prevDay.workouts.some((w) => {
+    const color = dominantColor(w.description);
+    return color === 'var(--orange)' || color === 'var(--red)';
+  });
 }
 
 /**
- * Vérifie si une case est libre et disponible (peut recevoir une séance).
- * @param athlete Athlète avec days[]
- * @param date Date au format YYYY-MM-DD
- * @returns true si la case est libre et non indisponible/repos
+ * Vérifie si une case peut recevoir une séance : un jour disponible, sans
+ * repos prescrit. Un jour qui a déjà une séance l'accepte (plusieurs séances
+ * par jour) ; l'aperçu le signale.
  */
 export function canDrop(athlete: TeamCalendarAthlete, date: string): boolean {
   const day = athlete.days.find((d) => d.date === date);
   if (!day) return false;
-
-  // Doit être sans séance, sans indisponibilité, sans repos prescrit
-  const isFree = day.workouts.length === 0 && day.availability === null && !day.rest;
-  return isFree;
+  return day.availability === null && !day.rest;
 }
 
 /**
@@ -96,6 +94,8 @@ export interface DropPreview {
   overload: boolean;
   /** Une séance intense la veille. */
   intenseEve: boolean;
+  /** Séances déjà prévues ce jour-là. */
+  sameDay: number;
 }
 
 /** Aperçu d'une dépose : données structurées, le composant les met en forme. */
@@ -112,5 +112,6 @@ export function dropPreview(athlete: TeamCalendarAthlete, date: string, addedLoa
     pct,
     overload: usual != null && after > usual * 1.15,
     intenseEve: intenseEve(athlete, date),
+    sameDay: athlete.days[dayIndex]?.workouts.length ?? 0,
   };
 }

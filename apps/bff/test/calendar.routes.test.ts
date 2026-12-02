@@ -421,3 +421,18 @@ describe('envoi groupé : remplacer une séance (attribution intelligente)', () 
     expect((await send({ [ATHLETE_B]: '../x' })).statusCode).toBe(400);
   });
 });
+
+describe('/team/today : plusieurs séances dans la journée', () => {
+  it('indique pour chaque séance si elle est faite', async () => {
+    const morning = (await call('POST', eventsUrl(), 'token-a', { kind: 'workout', sport: 'Ride', date: T, startTime: '07:00', name: 'Matin' })).json().event;
+    await call('POST', eventsUrl(), 'token-a', { kind: 'workout', sport: 'Strength', date: T, startTime: '18:30', name: 'Renfo' });
+    icu.activities.push({ id: 'a1', type: 'Ride', start_date_local: `${T}T07:05:00`, paired_event_id: morning.id, moving_time: 3600 });
+    const res = await call('GET', `/api/team/today?date=${T}`, 'token-a');
+    expect(res.statusCode).toBe(200);
+    const b = res.json().athletes.find((a: { id: string }) => a.id === ATHLETE_B);
+    expect(b.planned.map((e: { name: string; done: boolean }) => [e.name, e.done])).toEqual([
+      ['Matin', true],
+      ['Renfo', false],
+    ]);
+  });
+});

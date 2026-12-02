@@ -351,9 +351,10 @@ export async function teamDay(athleteIds: string[], date: string): Promise<TeamD
       const name = await nameOf(id).catch(() => id);
       try {
         const { events, activities, doneEventIds } = await readCalendar(id, date, date);
-        const planned = events.filter((e) => onDay(e.start_date_local));
+        // `done` sur chaque séance : plusieurs séances un même jour, chacune faite ou non.
+        const planned = events.filter((e) => onDay(e.start_date_local)).map((e) => (e.category === 'WORKOUT' ? { ...e, done: doneEventIds.includes(String(e.id)) } : e));
         const workouts = planned.filter((e) => e.category === 'WORKOUT');
-        const plannedDone = workouts.filter((e) => doneEventIds.includes(String(e.id))).length;
+        const plannedDone = workouts.filter((e) => e.done === true).length;
         // Cherche la charge calculée par l'app (comme dans le feed) pour cohérence.
         const src = await sourceFor(id);
         const store = await storeOf(id, src, new Date());
@@ -388,6 +389,10 @@ export interface TeamCalendarDay {
     sport: string | null;
     load: number | null;
     seconds: number | null;
+    /** Heure (HH:MM), durée saisie et effort visé d'une séance libre : la feuille de modification en a besoin. */
+    startTime: string | null;
+    durationSec: number | null;
+    targetRpe: number | null;
     done: boolean;
     /** Sortie qui réalise la séance, s'il y en a une. */
     activityId: string | null;
@@ -467,6 +472,9 @@ export async function teamCalendar(
               load: blocks.length ? estimatedLoad(blocks) : null,
               // Renfo, mobilité, autre : pas de paliers, la durée saisie fait foi.
               seconds: blocks.length ? Math.round(estimatedSeconds(blocks, sport)) : typeof e.durationSec === 'number' ? e.durationSec : null,
+              startTime: typeof e.startTime === 'string' ? e.startTime : null,
+              durationSec: typeof e.durationSec === 'number' ? e.durationSec : null,
+              targetRpe: typeof e.targetRpe === 'number' ? e.targetRpe : null,
               done: doneEventIds.includes(String(e.id)),
               activityId: activityByEvent[String(e.id)] ?? null,
             };

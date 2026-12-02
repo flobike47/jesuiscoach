@@ -186,7 +186,7 @@ describe('dragPlan', () => {
       expect(canDrop(athlete, '2026-12-02')).toBe(true);
     });
 
-    it('refuse une case avec séance', () => {
+    it('accepte une case qui a déjà une séance (plusieurs séances par jour)', () => {
       const athlete = createMockAthlete({
         days: [
           createMockDay('2026-11-30'),
@@ -206,7 +206,7 @@ describe('dragPlan', () => {
         ],
       });
 
-      expect(canDrop(athlete, '2026-12-01')).toBe(false);
+      expect(canDrop(athlete, '2026-12-01')).toBe(true);
     });
 
     it('refuse une case indisponible', () => {
@@ -253,6 +253,21 @@ describe('dragPlan', () => {
       const p = dropPreview(athlete, athlete.days[1].date, 30);
       expect(p.title).toMatch(/^Hugo · \S+ \d+$/);
       expect(p).toMatchObject({ before: 40, after: 70, pct: 75, overload: true, intenseEve: true });
+    });
+  });
+
+  describe('plusieurs semaines et jours chargés (retours testeurs)', () => {
+    const w = (load: number) => ({ id: String(load), name: 'S', description: null, sport: 'Ride', load, seconds: 3600, done: false });
+    const days28 = Array.from({ length: 28 }, (_, i) => createMockDay(`2026-12-${String(i + 1).padStart(2, '0')}`));
+
+    it('compte la charge de la semaine 3 en vue 28 jours', () => {
+      const days = days28.map((d, i) => (i === 15 ? { ...d, workouts: [w(80)] } : i === 2 ? { ...d, workouts: [w(500)] } : d));
+      expect(weekLoadAfter(createMockAthlete({ days }), 16, 20)).toEqual({ before: 80, after: 100, pct: 25 });
+    });
+
+    it('signale dans l’aperçu les séances déjà prévues ce jour-là', () => {
+      const days = days28.map((d, i) => (i === 4 ? { ...d, workouts: [w(50), w(40)] } : d));
+      expect(dropPreview(createMockAthlete({ days }), '2026-12-05', 30).sameDay).toBe(2);
     });
   });
 });
