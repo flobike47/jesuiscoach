@@ -77,3 +77,28 @@ describe('WorkoutComposer ouvert sur l’attribution', () => {
     expect(screen.getByRole('checkbox', { name: 'Alex' })).toHaveAttribute('aria-checked', 'false');
   });
 });
+
+describe('WorkoutComposer : éditeur de structure', () => {
+  afterEach(cleanup);
+
+  it('garde le bloc ouvert et le champ actif quand on le modifie (retour testeurs)', () => {
+    render(<WorkoutComposer draft={{ key: 'b', name: 'Endurance', description: '- 10m 70%', sport: 'Ride' }} onClose={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: /^Palier :/ }));
+    const title = screen.getByLabelText('Titre du bloc (facultatif)');
+    // Chaque frappe change la longueur du texte : l'éditeur ne doit pas être recréé.
+    fireEvent.change(title, { target: { value: 'É' } });
+    fireEvent.change(screen.getByLabelText('Titre du bloc (facultatif)'), { target: { value: 'Échauffement' } });
+    expect(screen.getByLabelText('Titre du bloc (facultatif)')).toBe(title);
+    expect(screen.getByRole('button', { name: /^Palier :/ })).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('reste en mode texte sur le même champ pendant la saisie (retour testeurs)', () => {
+    render(<WorkoutComposer draft={{ key: 't', name: 'Endurance', description: '- 10m 70%', sport: 'Ride' }} onClose={() => {}} />);
+    fireEvent.pointerDown(screen.getByRole('tab', { name: 'Texte' }));
+    const area = screen.getByLabelText('Structure de la séance');
+    fireEvent.change(area, { target: { value: '- 10m 70%\n- 1' } });
+    fireEvent.change(screen.getByLabelText('Structure de la séance'), { target: { value: '- 10m 70%\n- 15m 80%' } });
+    expect(screen.getByLabelText('Structure de la séance')).toBe(area);
+    expect(screen.getByRole('tab', { name: 'Texte' })).toHaveAttribute('aria-selected', 'true');
+  });
+});
