@@ -30,6 +30,8 @@ export interface AppEvent extends PlannedEvent {
   origin?: 'app' | 'intervals';
   syncStatus?: SyncStatus;
   syncError?: string | null;
+  /** Vue « Aujourd'hui » du coach : la séance est réalisée (appariée à une sortie). */
+  done?: boolean;
 }
 
 export interface EventInput {

@@ -243,7 +243,7 @@ export function CalendarView({ fixed, account }: { fixed?: { id: string; title: 
               const hasEvents = planned.length > 0 || meetings.length > 0 || races.length > 0 || notes.length > 0 || rests.length > 0;
 
               return (
-                <div key={key} style={{ display: 'grid', gridTemplateColumns: '44px minmax(0, 1fr)', gap: 10, alignItems: 'start' }}>
+                <div key={key} style={{ display: 'grid', gridTemplateColumns: '44px minmax(0, 1fr) 36px', gap: 8, alignItems: 'start' }}>
                   {/* Colonne gauche : jour et numéro */}
                   <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', paddingTop: 10, fontSize: 12, color: 'var(--label-2)' }}>
                     <div style={{ fontSize: 12 }}>{dayShort(key)}</div>
@@ -325,8 +325,9 @@ export function CalendarView({ fixed, account }: { fixed?: { id: string; title: 
                               type="button"
                               onClick={() => {
                                 if (!care.data) return;
-                                // Ni un jour déjà pris, ni un repos prescrit par le coach.
-                                const busy = new Set([...planned.map((x) => x.start_date_local.slice(0, 10)), ...prescribedRestDays(events)]);
+                                // Proposer un jour sans autre séance ni repos prescrit (la feuille permet ensuite
+                                // de choisir n'importe quel jour, y compris un jour qui a déjà une séance).
+                                const busy = new Set([...events.filter((x) => x.category === 'WORKOUT').map((x) => x.start_date_local.slice(0, 10)), ...prescribedRestDays(events)]);
                                 const nextDay = nextFreeDay(key, busy, (day) => !isDayOpen(day, care.data), 14);
                                 if (nextDay) {
                                   setEditing({ event: e });
@@ -459,6 +460,20 @@ export function CalendarView({ fixed, account }: { fixed?: { id: string; title: 
                       </button>
                     )}
                   </div>
+
+                  {/* « + » sur chaque jour, même déjà rempli : plusieurs séances par jour (maquette Q). */}
+                  <button
+                    type="button"
+                    className="pressable"
+                    aria-label={`Ajouter le ${d.format('dddd D MMMM')}`}
+                    onClick={() => {
+                      setAdding(true);
+                      setAddingDay(d);
+                    }}
+                    style={{ minHeight: 44, display: 'grid', placeItems: 'center', color: 'var(--tint)' }}
+                  >
+                    <Plus size={20} aria-hidden />
+                  </button>
                 </div>
               );
             })}

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import dayjs from 'dayjs';
 import { Bed, ChevronLeft, ChevronRight } from 'lucide-react';
-import { Sheet, SkeletonList, Placeholder } from '@/components/ios';
+import { Cell, Sheet, SkeletonList, Placeholder } from '@/components/ios';
 import { useTeamCalendar, useGroups, useGroupMutations } from '@/hooks/useTeamPlanning';
 import { useTeam } from '@/hooks/useCoach';
 import { useEventMutations } from '@/hooks/useCalendarData';
@@ -25,7 +25,7 @@ import {
   isOverload,
   weekCounts
 } from '@/lib/teamPlanning';
-import type { Group } from '@/types';
+import type { Group, TeamCalendarDay } from '@/types';
 import type { Sport } from '@/lib/workout';
 
 function startOfWeek(d: dayjs.Dayjs): dayjs.Dayjs {
@@ -54,6 +54,8 @@ export function TeamPlanning() {
   const [pickerProgress, setPickerProgress] = useState({ current: 0, total: 0 });
   const [pickerError, setPickerError] = useState<string | null>(null);
   const [editingEvent, setEditingEvent] = useState<{ event: AppEvent; athleteId: string; activityId?: string | null } | null>(null);
+  /** Case qui porte déjà une ou plusieurs séances : ses séances, et « ajouter ce jour ». */
+  const [dayOpen, setDayOpen] = useState<{ athleteId: string; name: string; day: TeamCalendarDay } | null>(null);
   const [showGroupSheet, setShowGroupSheet] = useState(false);
   const [editingGroup, setEditingGroup] = useState<Group | null>(null);
   const groupMutations = useGroupMutations();
@@ -85,6 +87,7 @@ export function TeamPlanning() {
 
   // Marquer une cellule comme sélectionnée
   const toggleCellSelection = (athleteId: string, date: string, dayKind: string) => {
+    // Une case avec séance se choisit depuis sa feuille du jour (« Ajouter une séance ce jour »).
     if (dayKind === 'workout' || dayKind === 'extra' || dayKind === 'off' || dayKind === 'rest') return;
 
     const isSelected = selectedCells.some((c) => c.athleteId === athleteId && c.date === date);
@@ -318,12 +321,12 @@ export function TeamPlanning() {
                   key={`${athlete.id}-${day.date}`}
                   type="button"
                   aria-label={`${athlete.name}, ${dayjs(day.date).format('dddd D MMMM')} : ${
-                    isWorkout ? day.workouts[0].name : kind === 'rest' ? 'repos prescrit' : kind === 'off' ? 'indisponible' : kind === 'extra' ? 'sortie hors plan' : 'libre'
+                    isWorkout ? day.workouts.map((w) => w.name).join(', ') : kind === 'rest' ? 'repos prescrit' : kind === 'off' ? 'indisponible' : kind === 'extra' ? 'sortie hors plan' : 'libre'
                   }`}
                   aria-pressed={kind === 'free' ? isSelected : undefined}
                   onClick={() => {
                     if (isWorkout) {
-                      setEditingEvent({ event: teamWorkoutAsEvent(day.workouts[0], day.date), athleteId: athlete.id, activityId: day.workouts[0].activityId });
+                      setDayOpen({ athleteId: athlete.id, name: athlete.name, day });
                     } else if (kind === 'rest' && day.rest) {
                       setEditingEvent({ event: teamRestAsEvent(day.rest, day.date), athleteId: athlete.id });
                     } else {
@@ -348,7 +351,8 @@ export function TeamPlanning() {
                   {isSelected && '+'}
                   {!isSelected && isWorkout && (
                     <span>
-                      {day.workouts[0].done ? '✓ ' : ''}{shortDuration(day.workouts[0].seconds)}
+                      {day.workouts[0].done ? '✓ ' : ''}{shortDuration(day.workouts[0].seconds ?? day.workouts[0].durationSec)}
+                      {day.workouts.length > 1 && ` +${day.workouts.length - 1}`}
                     </span>
                   )}
                   {!isSelected && kind === 'extra' && '✓'}
@@ -459,6 +463,41 @@ export function TeamPlanning() {
           error={pickerError}
           savedWorkouts={saved.data?.workouts ?? []}
         />
+      )}
+
+      {/* Feuille du jour : les séances de la case, et ajouter une séance ce jour-là */}
+      {dayOpen && (
+        <Sheet open onClose={() => setDayOpen(null)} title={`${dayOpen.name} · ${dayjs(dayOpen.day.date).format('dddd D MMMM')}`}>
+          <div className="group">
+            {dayOpen.day.workouts.map((w) => (
+              <Cell
+                key={w.id}
+                title={`${w.done ? '✓ ' : ''}${w.name}`}
+                subtitle={[w.startTime, shortDuration(w.seconds ?? w.durationSec)].filter((x) => x && x !== '·').join(' · ') || undefined}
+                chevron
+                onClick={() => {
+                  setEditingEvent({ event: teamWorkoutAsEvent(w, dayOpen.day.date), athleteId: dayOpen.athleteId, activityId: w.activityId });
+                  setDayOpen(null);
+                }}
+              />
+            ))}
+          </div>
+          <div className="group" style={{ marginTop: 16 }}>
+            <button
+              type="button"
+              className="cell"
+              style={{ color: 'var(--tint)', justifyContent: 'center', fontWeight: 600 }}
+              onClick={() => {
+                const { athleteId, day } = dayOpen;
+                if (!selectedCells.some((c) => c.athleteId === athleteId && c.date === day.date)) setSelectedCells([...selectedCells, { athleteId, date: day.date }]);
+                setDayOpen(null);
+              }}
+            >
+              Ajouter une séance ce jour
+            </button>
+          </div>
+          <p className="section-footer">La case rejoint la sélection : choisis ensuite la séance à ajouter, à côté de celles déjà prévues.</p>
+        </Sheet>
       )}
 
       {/* EditEventSheet pour modifier une séance */}

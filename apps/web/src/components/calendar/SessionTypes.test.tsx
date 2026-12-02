@@ -91,3 +91,33 @@ describe('CalendarView : plusieurs types dans la journée', () => {
     expect(screen.getByRole('button', { name: 'Débriefing Bilan du bloc à 19:00 : ouvrir' })).toBeInTheDocument();
   });
 });
+
+describe('plusieurs séances par jour (retours testeurs)', () => {
+  it('« Enregistrer et en ajouter une autre » garde la feuille ouverte, même jour, champs vidés', async () => {
+    const onClose = vi.fn();
+    renderPage(<NewEventSheet athleteId="a1" weekStart={dayjs()} defaultDay={dayjs()} onClose={onClose} />);
+    fireEvent.change(screen.getByLabelText('Nom'), { target: { value: 'Matin' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer et en ajouter une autre' }));
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(await screen.findByRole('status')).toHaveTextContent('« Matin » ajoutée');
+    expect(screen.getByLabelText('Nom')).toHaveValue('');
+    fireEvent.change(screen.getByLabelText('Nom'), { target: { value: 'Soir' } });
+    fireEvent.click(screen.getByRole('button', { name: 'OK' }));
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(2));
+    expect(create).toHaveBeenLastCalledWith({ athleteId: 'a1', body: expect.objectContaining({ name: 'Soir', date: today }) });
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('propose « + » sur un jour qui a déjà une séance, et range la journée par heure', () => {
+    calendar.events = [
+      { id: 'e2', kind: 'workout', category: 'WORKOUT', type: 'Ride', name: 'Soir', start_date_local: `${today}T18:00:00`, startTime: '18:00' },
+      { id: 'e1', kind: 'workout', category: 'WORKOUT', type: 'Ride', name: 'Matin', start_date_local: `${today}T07:00:00`, startTime: '07:00' },
+    ];
+    renderPage(<CalendarView />);
+    const names = screen.getAllByRole('button', { name: /^(Matin|Soir) : ouvrir$/ }).map((b) => b.getAttribute('aria-label'));
+    expect(names).toEqual(['Matin : ouvrir', 'Soir : ouvrir']);
+    fireEvent.click(screen.getByRole('button', { name: `Ajouter le ${dayjs().format('dddd D MMMM')}` }));
+    expect(screen.getByRole('dialog', { name: /Ajouter/ })).toBeInTheDocument();
+  });
+});

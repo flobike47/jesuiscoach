@@ -14,19 +14,19 @@ describe('todayCounts', () => {
     });
   });
 
-  it('compte les athlètes par statut', () => {
-    const athletes: TeamDayAthlete[] = [
-      { id: '1', name: 'Alice', status: 'done', planned: [], done: [], error: undefined } as unknown as TeamDayAthlete,
-      { id: '2', name: 'Bob', status: 'done', planned: [], done: [], error: undefined } as unknown as TeamDayAthlete,
-      { id: '3', name: 'Charlie', status: 'planned', planned: [{ id: '1', category: 'WORKOUT' }] as unknown as TeamDayAthlete['planned'], done: [], error: undefined } as unknown as TeamDayAthlete,
-      { id: '4', name: 'David', status: 'planned', planned: [{ id: '2', category: 'WORKOUT' }, { id: '3', category: 'WORKOUT' }] as unknown as TeamDayAthlete['planned'], done: [], error: undefined } as unknown as TeamDayAthlete,
-      { id: '5', name: 'Eve', status: 'missed', planned: [], done: [], error: undefined } as unknown as TeamDayAthlete,
-    ];
+  it('compte les séances faites et restantes, et les athlètes à surveiller', () => {
+    // Compté en séances : un athlète peut en avoir plusieurs dans la journée.
+    const athletes = [
+      { id: '1', name: 'Alice', status: 'done', planned: [{ id: 'a', category: 'WORKOUT', done: true }], done: [{ id: 'x' }] },
+      { id: '2', name: 'Bob', status: 'planned', planned: [{ id: 'b1', category: 'WORKOUT', done: true }, { id: 'b2', category: 'WORKOUT', done: false }, { id: 'n', category: 'NOTE', kind: 'meeting' }], done: [{ id: 'y' }] },
+      { id: '3', name: 'Charlie', status: 'planned', planned: [{ id: 'c', category: 'WORKOUT' }], done: [] },
+      { id: '5', name: 'Eve', status: 'missed', planned: [], done: [] },
+    ] as unknown as TeamDayAthlete[];
 
     const result = todayCounts(athletes);
     expect(result.doneWorkouts).toBe(2);
+    expect(result.totalWorkouts).toBe(4);
     expect(result.stillPlanned).toBe(2);
-    expect(result.totalWorkouts).toBe(3);
     expect(result.toWatch).toBe(1);
   });
 

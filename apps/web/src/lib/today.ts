@@ -14,17 +14,18 @@ export interface TodayCounts {
 }
 
 /**
- * Calcule les statistiques de l'équipe du jour à partir des mêmes données.
- * - `doneWorkouts` = athlètes avec statut 'done'
- * - `totalWorkouts` = total des séances prévues (workouts planifiés)
- * - `stillPlanned` = séances restantes (planned)
+ * Calcule les statistiques de l'équipe du jour, en séances (un athlète peut en
+ * avoir plusieurs) :
+ * - `doneWorkouts` / `totalWorkouts` = séances faites / prévues (« 3/5 séances faites ») ;
+ * - `stillPlanned` = séances pas encore faites ;
+ * - `toWatch` = athlètes en retard (statut « missed »).
  */
 export function todayCounts(athletes: TeamDayAthlete[]): TodayCounts {
   const toWatch = athletes.filter((a) => a.status === 'missed').length;
   const workouts = athletes.flatMap((a) => a.planned.filter((e) => e.category === 'WORKOUT'));
-  const doneWorkouts = athletes.filter((a) => a.status === 'done').length;
+  const doneWorkouts = workouts.filter((e) => e.done === true).length;
   const totalWorkouts = workouts.length;
-  const stillPlanned = athletes.filter((a) => a.status === 'planned').length;
+  const stillPlanned = totalWorkouts - doneWorkouts;
 
   return {
     ridesToday: athletes.filter((a) => a.done.length > 0).length,

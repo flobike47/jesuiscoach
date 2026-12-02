@@ -10,6 +10,7 @@ import { PullIndicator } from '@/components/common/PullIndicator';
 import { WeekReviewCard } from '@/components/coach/WeekReviewCard';
 import { formatDuration, formatLoad } from '@/lib/format';
 import { todayCounts } from '@/lib/today';
+import { byTime, eventTime } from '@/lib/sessionType';
 import type { AthleteSummary } from '@/types';
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -172,7 +173,11 @@ export default function CoachToday() {
           <div className="group">
             {athletes.map((athlete) => {
                   const activity = athlete.done[0];
-                  const planned = athlete.planned[0];
+                  // Les séances seulement (pas les notes, débriefings ni repos), dans l'ordre de la journée.
+                  const sessions = byTime(athlete.planned.filter((e) => e.category === 'WORKOUT'));
+                  const planned = sessions[0];
+                  const more = sessions.length > 1 ? ` +${sessions.length - 1}` : '';
+                  const rest = athlete.planned.some((e) => e.kind === 'rest');
                   const isActivityDone = activity != null;
                   const href = isActivityDone ? `/athletes/${encodeURIComponent(athlete.id)}/sorties/${encodeURIComponent(activity.id)}` : `/athletes/${encodeURIComponent(athlete.id)}`;
 
@@ -181,10 +186,12 @@ export default function CoachToday() {
                   const describe = (a: { name: string | null; moving_time: number | null; icu_training_load: number | null }) =>
                     [a.name, a.moving_time ? formatDuration(a.moving_time) : null, a.icu_training_load ? `charge ${formatLoad(a.icu_training_load)}` : null].filter(Boolean).join(' · ');
                   const subtitle = activity
-                    ? describe(activity)
+                    ? `${describe(activity)}${sessions.length > 1 ? ` · ${sessions.filter((e) => e.done).length}/${sessions.length} séances` : ''}`
                     : planned
-                      ? [planned.name ?? 'Séance', planned.start_date_local?.slice(11, 16) !== '00:00' ? planned.start_date_local?.slice(11, 16) : null].filter(Boolean).join(' · ')
-                      : 'Repos';
+                      ? `${[planned.name ?? 'Séance', eventTime(planned)].filter(Boolean).join(' · ')}${more}`
+                      : rest
+                        ? 'Repos prescrit'
+                        : 'Repos';
 
                   return (
                     <Link

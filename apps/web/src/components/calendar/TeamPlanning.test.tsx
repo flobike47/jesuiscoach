@@ -93,15 +93,18 @@ describe('TeamPlanning', () => {
     expect(screen.getByText(/1 case sélectionnée/)).toBeInTheDocument();
   });
 
-  it("ne sélectionne pas une case occupée par une séance", () => {
+  it('une case occupée ouvre la feuille du jour, d’où l’on ajoute une autre séance (retours testeurs)', () => {
     renderPlanning();
     fireEvent.click(cell('Hugo', TUESDAY));
     expect(screen.queryByText(/sélectionnées?/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter une séance ce jour' }));
+    expect(screen.getByText(/1 case sélectionnée/)).toBeInTheDocument();
   });
 
-  it('toucher une séance ouvre sa feuille à la date de la case', () => {
+  it('toucher une séance de la feuille du jour ouvre sa feuille à la date de la case', () => {
     renderPlanning();
     fireEvent.click(cell('Hugo', TUESDAY));
+    fireEvent.click(within(screen.getByRole('dialog', { name: /^Hugo · / })).getByRole('button', { name: /Tempo/ }));
     expect(screen.getByRole('dialog', { name: 'Tempo' })).toHaveTextContent(TUESDAY.format('YYYY-MM-DD'));
   });
 
