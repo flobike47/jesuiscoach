@@ -5,7 +5,7 @@ import { config } from '../config.js';
 import { appFitness, storeOf, withAppLoad } from '../activityStore.js';
 import { setupStatus } from '../lib/setup.js';
 import { isoDay, summarize } from '../lib/summary.js';
-import { matchPlan } from '../lib/plan.js';
+import { readCalendar } from '../calendarService.js';
 import { enforceQuota } from '../ratelimit.js';
 import { listCheckins, saveCheckin, sourceFor } from '../sources.js';
 import { BadRequest } from '../validation.js';
@@ -56,14 +56,16 @@ export async function registerAthleteRoutes(app: FastifyInstance) {
     const monday = mondayOf(now);
     const sunday = new Date(monday.getTime() + 6 * DAY);
     const src = await sourceFor(id);
-    const [info, wellness, activities, events, checkins] = await Promise.all([
+    // Le calendrier de l'app (repos prescrit, types de séance, heures, séries), pas les événements
+    // bruts d'Intervals.icu : mêmes lectures (sorties et événements de la semaine), en cache.
+    const [info, wellness, calendar, checkins] = await Promise.all([
       src.athlete(id),
       // 90 jours : la forme calculée par l'app part de la wellness de J−90.
       src.wellness(id, isoDay(new Date(now.getTime() - 90 * DAY)), today),
-      src.activities(id, isoDay(monday), isoDay(new Date(sunday.getTime() + DAY))),
-      src.events(id, isoDay(monday), isoDay(new Date(sunday.getTime() + DAY))),
+      readCalendar(id, isoDay(monday), isoDay(new Date(sunday.getTime() + DAY))),
       listCheckins(id, today, today),
     ]);
+    const { activities, events } = calendar;
     // Charge de l'app quand elle existe (sinon celle d'Intervals.icu), sortie par sortie.
     const store = await storeOf(id, src, now);
     const shownActivities = await withAppLoad(store, activities, isoDay(monday), isoDay(new Date(sunday.getTime() + DAY)));
@@ -81,11 +83,14 @@ export async function registerAthleteRoutes(app: FastifyInstance) {
     const app = store ? await appFitness(store, isoDay(new Date(now.getTime() - 90 * DAY)), today, wellness) : null;
     const summary = summarize(info, app?.wellness ?? wellness, activities, events, now);
 
-    // Appariement des séances du jour avec les sorties (utilise matchPlan)
+    // Séances du jour (dans l'ordre de la journée) et appariement fait par readCalendar (matchPlan).
     const todayWorkouts = workouts.filter((e) => e.start_date_local.startsWith(today));
     const todayActivities = shownActivities.filter((a) => a.start_date_local.startsWith(today));
-    const { activityOf } = matchPlan(todayWorkouts, todayActivities);
-    const doneEventIds = [...activityOf.keys()].filter((e) => e.id != null).map((e) => String(e.id));
+    const todayIds = new Set(todayWorkouts.map((e) => String(e.id)));
+    const doneEventIds = calendar.doneEventIds.filter((x) => todayIds.has(x));
+    // Repos prescrit par le coach et débriefings du jour : l'athlète les voit sur son écran.
+    const restEvent = events.find((e) => e.kind === 'rest' && e.start_date_local.startsWith(today));
+    const meetings = events.filter((e) => e.kind === 'meeting' && e.start_date_local.startsWith(today));
 
     // FTP depuis les réglages de sport (Ride par défaut)
     const ftp = info.sportSettings?.find((s) => s.types?.includes('Ride'))?.ftp ?? null;
@@ -97,6 +102,8 @@ export async function registerAthleteRoutes(app: FastifyInstance) {
       workouts: todayWorkouts,
       activitiesToday: todayActivities,
       doneEventIds,
+      rest: restEvent ? { name: restEvent.name ?? 'Repos', description: restEvent.description ?? null } : null,
+      meetings,
       tomorrow: workouts.filter((e) => e.start_date_local.startsWith(tomorrow)),
       week,
       form: { fitness: summary.fitness, fatigue: summary.fatigue, form: summary.form },

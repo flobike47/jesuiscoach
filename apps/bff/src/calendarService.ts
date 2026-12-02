@@ -5,7 +5,7 @@ import { findUserByAthlete } from './db/repo.js';
 import { demoCalendarStore } from './demoCalendar.js';
 import { demoSource, sourceFor } from './sources.js';
 import { storeOf, withAppLoad } from './activityStore.js';
-import { CALENDAR_LIMITS, categoryOf, dayStatus, hasSport, eventJson, importedFields, parisToday, reconcile, type CalendarRow, type CreatedBy, type EventInput, type EventPatch } from './lib/calendar.js';
+import { CALENDAR_LIMITS, REST_NAME, categoryOf, dayStatus, hasSport, type RestRangeInput, eventJson, importedFields, parisToday, reconcile, type CalendarRow, type CreatedBy, type EventInput, type EventPatch } from './lib/calendar.js';
 import { matchPlan } from './lib/plan.js';
 import { ftpOf, isoDay } from './lib/summary.js';
 import { availabilityOf } from './lib/care.js';
@@ -35,8 +35,8 @@ export async function calendarStoreFor(athleteId: string): Promise<CalendarStore
   return dbCalendarStore(user.id);
 }
 
-/** Nom affiché de l'athlète (vue « Aujourd'hui »). */
-async function nameOf(athleteId: string): Promise<string> {
+/** Nom affiché de l'athlète (vue « Aujourd'hui », séries de l'équipe). */
+export async function nameOf(athleteId: string): Promise<string> {
   if (config.demoMode) return (await demoSource().athlete(athleteId)).name ?? athleteId;
   return (await findUserByAthlete(athleteId))?.name ?? athleteId;
 }
@@ -337,6 +337,56 @@ async function resyncEventRow(athleteId: string, ref: string): Promise<CalendarR
     if (isNotFound(e)) return pushCreate(athleteId, store, { ...row, intervalsId: null });
     return (await store.update(row.id, { ...toNewRow(row), syncStatus: 'error', syncError: shortError(e, 'Envoi à Intervals.icu impossible') })) ?? row;
   }
+}
+
+/* ---------- Repos sur une période ---------- */
+
+export interface RestRangePlan {
+  /** Jours qui reçoivent un repos (ceux qui en ont déjà un sont laissés). */
+  days: string[];
+  /** Séances prévues, non faites, à retirer (option « remplacer »). */
+  toRemove: CalendarRow[];
+}
+
+/** Ce que fera la période de repos : sert aussi au quota (une écriture par jour et par séance retirée). */
+export async function planRestRange(athleteId: string, input: RestRangeInput): Promise<RestRangePlan> {
+  const store = await calendarStoreFor(athleteId);
+  const rows = await store.list(input.from, input.to);
+  const rests = new Set(rows.filter((r) => r.kind === 'rest').map((r) => r.day));
+  const days: string[] = [];
+  for (let d = input.from; d <= input.to; d = isoDay(new Date(Date.parse(`${d}T12:00:00Z`) + 86_400_000))) if (!rests.has(d)) days.push(d);
+  if (!input.replace) return { days, toRemove: [] };
+  const workouts = rows.filter((r) => r.kind === 'workout');
+  if (workouts.length === 0) return { days, toRemove: [] };
+  // Une séance déjà faite (aujourd'hui) reste : on lit l'appariement de la période.
+  const { doneEventIds } = await readCalendar(athleteId, input.from, input.to);
+  return { days, toRemove: workouts.filter((r) => !doneEventIds.includes(r.intervalsId ?? r.id)) };
+}
+
+/** Prescrit le repos jour par jour et, au besoin, retire les séances prévues. */
+export async function applyRestRange(athleteId: string, input: RestRangeInput, plan: RestRangePlan) {
+  const errors: Array<{ day: string; error: string }> = [];
+  let removed = 0;
+  for (const row of plan.toRemove) {
+    const res = await removeEvent(athleteId, row.id).catch((e: unknown) => ({ removed: false, syncError: e instanceof HttpError ? e.message : 'Suppression impossible' }));
+    if (res.removed) removed++;
+    else errors.push({ day: row.day, error: res.syncError ?? 'Suppression impossible' });
+  }
+  let created = 0;
+  for (const day of plan.days) {
+    try {
+      const row = await createEvent(
+        athleteId,
+        { kind: 'rest', date: day, name: REST_NAME, description: input.reason, sport: null, startTime: null, durationSec: null, targetRpe: null, racePriority: null, raceDistanceM: null, raceGoal: null },
+        'coach',
+      );
+      created++;
+      if (row.syncStatus === 'error') errors.push({ day, error: row.syncError ?? 'Envoi à Intervals.icu impossible' });
+    } catch (e) {
+      errors.push({ day, error: e instanceof HttpError ? e.message : 'Création impossible' });
+    }
+  }
+  return { created, removed, errors };
 }
 
 /* ---------- Vue du coach : « Aujourd'hui » ---------- */
