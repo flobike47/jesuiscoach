@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import dayjs from 'dayjs';
-import { Activity, Bike, CalendarRange, Footprints, Repeat, Search, Sparkles, Star, Type, BarChart3, Waves } from 'lucide-react';
+import { Activity, Bike, CalendarRange, Flag, Footprints, Repeat, Search, Sparkles, Star, Type, BarChart3, Waves } from 'lucide-react';
 import { SwipeRow } from '@/components/common/SwipeRow';
 import { FromActivitySheet } from '@/components/workout/FromActivitySheet';
 import { useGroups, useTeamCalendar } from '@/hooks/useTeamPlanning';
@@ -15,6 +15,7 @@ import { WEEKDAY_NAMES } from '@/lib/recurrence';
 import type { TeamSeries } from '@/services/calendarApi';
 import { PlanSheet } from '@/components/workout/PlanSheet';
 import { RecurringSheet } from '@/components/workout/RecurringSheet';
+import { RacePicker } from '@/components/workout/RacePicker';
 import { WorkoutComposer } from '@/components/workout/WorkoutComposer';
 import { WorkoutProfile } from '@/components/workout/StructureEditor';
 import { useLibrary, usePlans, useSavedWorkouts, useToggleFavorite } from '@/hooks/useCoach';
@@ -155,6 +156,7 @@ export default function Workouts() {
   const toggleFav = useToggleFavorite();
   const [fromActivity, setFromActivity] = useState(false);
   const [recurring, setRecurring] = useState(false);
+  const [racing, setRacing] = useState(false);
   // « Suggéré cette semaine » : 2 semaines passées + la semaine à venir (requête dédiée, distincte de celle du planning d'équipe).
   const today = dayjs().format('YYYY-MM-DD');
   const teamCal = useTeamCalendar(dayjs().subtract(13, 'day').format('YYYY-MM-DD'), dayjs().add(6, 'day').format('YYYY-MM-DD'));
@@ -361,7 +363,7 @@ export default function Workouts() {
       )}
 
       {tab === 'programmes' && (
-        <Section header="Programmes" footer="Une suite de séances sur plusieurs semaines, envoyée d’un coup dans le calendrier des athlètes. Le bloc jusqu’à une course se prépare depuis la fiche de l’athlète.">
+        <Section header="Programmes" footer="Une suite de séances sur plusieurs semaines, envoyée d’un coup dans le calendrier des athlètes.">
           {(plans.data?.plans ?? []).map((p) => {
             const weeks = Math.floor(Math.max(0, ...p.workouts.map((w) => w.day)) / 7) + 1;
             return (
@@ -377,6 +379,13 @@ export default function Workouts() {
             );
           })}
           <Cell onClick={() => setPlanOpen({ plan: null })} title={<span style={{ color: 'var(--tint)' }}>Créer un programme</span>} />
+          <Cell
+            onClick={() => setRacing(true)}
+            inset={52}
+            leading={<Flag size={20} color="var(--orange)" aria-hidden />}
+            title={<span style={{ color: 'var(--tint)' }}>Préparer une course</span>}
+            subtitle="Un bloc de semaines jusqu’à la compétition d’un athlète"
+          />
         </Section>
       )}
 
@@ -396,6 +405,7 @@ export default function Workouts() {
         />
       )}
       {recurring && <RecurringSheet onClose={() => setRecurring(false)} />}
+      {racing && <RacePicker onClose={() => setRacing(false)} />}
       {planOpen && <PlanSheet key={planOpen.plan?.id ?? 'new'} plan={planOpen.plan} onClose={() => setPlanOpen(null)} />}
     </Page>
   );
