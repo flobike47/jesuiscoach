@@ -55,3 +55,37 @@ describe('écritures du calendrier et streams complets (phases C et D)', () => {
     expect(calls[2]).toMatchObject({ url: '/activity/i9/streams.json', params: { types: 'time,watts,heartrate,cadence,velocity_smooth,distance,altitude' } });
   });
 });
+
+describe('types de séance et heure envoyés à Intervals.icu (retours testeurs)', () => {
+  function recorder() {
+    const calls: Array<{ method: string; url: string; data: Record<string, unknown> }> = [];
+    const http = {
+      defaults: { headers: { common: {} as Record<string, string> } },
+      post: async (url: string, data: Record<string, unknown>) => (calls.push({ method: 'post', url, data }), { data: { id: 9 } }),
+      put: async (url: string, data: Record<string, unknown>) => (calls.push({ method: 'put', url, data }), { data: { id: 9 } }),
+    };
+    return { calls, client: new IntervalsClient({ kind: 'oauth', accessToken: 't' }, http as never) };
+  }
+
+  it('crée une renfo en WeightTraining à son heure, une séance sans heure à minuit', async () => {
+    const { calls, client } = recorder();
+    await client.createEvent('i1', { category: 'WORKOUT', date: '2026-12-03', time: '18:30', name: 'Renfo', sport: 'Strength', description: '• Squat × 12' });
+    await client.createEvent('i1', { category: 'WORKOUT', date: '2026-12-04', name: 'Endurance', sport: 'Ride' });
+    await client.createEvent('i1', { category: 'NOTE', date: '2026-12-04', time: '19:00', name: 'Bilan' });
+    expect(calls.map((c) => c.data)).toEqual([
+      { category: 'WORKOUT', type: 'WeightTraining', start_date_local: '2026-12-03T18:30:00', name: 'Renfo', description: '• Squat × 12' },
+      { category: 'WORKOUT', type: 'Ride', start_date_local: '2026-12-04T00:00:00', name: 'Endurance' },
+      { category: 'NOTE', start_date_local: '2026-12-04T19:00:00', name: 'Bilan' },
+    ]);
+  });
+
+  it('modifie la date et l’heure ensemble, et traduit le sport (mobilité → Yoga, autre → Workout)', async () => {
+    const { calls, client } = recorder();
+    await client.updateEvent('i1', '9', { date: '2026-12-05', time: '07:15', sport: 'Mobility' });
+    await client.updateEvent('i1', '9', { sport: 'Other' });
+    expect(calls).toEqual([
+      { method: 'put', url: '/athlete/i1/events/9', data: { start_date_local: '2026-12-05T07:15:00', type: 'Yoga' } },
+      { method: 'put', url: '/athlete/i1/events/9', data: { type: 'Workout' } },
+    ]);
+  });
+});
