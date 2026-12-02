@@ -31,6 +31,14 @@ vi.mock('@/hooks/useCoach', () => ({
   useSavedWorkouts: () => ({ data: { workouts: [] } }),
   useToggleFavorite: () => ({ mutate: vi.fn() }),
 }));
+const series = vi.hoisted(() => ({ stop: vi.fn(async () => ({ removed: 3, errors: [] })) }));
+vi.mock('@/hooks/useCalendarData', () => ({
+  useTeamSeries: () => ({
+    data: { series: [{ id: 's1', athleteId: 'a', athleteName: 'Hugo', kind: 'workout', sport: 'Strength', name: 'Renfo gainage', weekdays: [1, 3], startDay: '2026-12-01', endDay: '2026-12-24', startTime: '18:30', remaining: 3, createdBy: 'coach', stoppedAt: null }] },
+    isLoading: false,
+  }),
+  useSeriesMutations: () => ({ stop: { mutateAsync: series.stop, isPending: false } }),
+}));
 vi.mock('@/hooks/useTeamPlanning', () => ({
   useTeamCalendar: () => ({ data: { athletes: calendar.athletes } }),
   useGroups: () => ({ data: { groups: [{ id: 'r', name: 'Route', athleteIds: ['a', 'b'] }] } }),
@@ -74,5 +82,34 @@ describe('Workouts', () => {
     fireEvent.click(screen.getByRole('button', { name: /D’une sortie/ }));
     fireEvent.click(screen.getByRole('button', { name: 'choisir la sortie' }));
     expect(screen.getByRole('dialog', { name: 'Seuil du mardi (reprise)' })).toHaveTextContent('séance · · - 12m 92%');
+  });
+});
+
+describe('Workouts : onglet Récurrences (retours testeurs)', () => {
+  afterEach(cleanup);
+
+  it('liste les séries en cours de l’équipe et les arrête après confirmation', async () => {
+    render(
+      <MemoryRouter initialEntries={['/seances?onglet=recurrences']}>
+        <Workouts />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('tab', { name: 'Récurrences' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText('Renfo gainage')).toBeInTheDocument();
+    expect(screen.getByText(/^Renfo · mar\., jeu\. · 18:30 · jusqu’au 24 .* · 3 à venir$/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Arrêter' }));
+    expect(series.stop).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }));
+    expect(series.stop).toHaveBeenCalledWith({ athleteId: 'a', seriesId: 's1', from: dayjs().format('YYYY-MM-DD') });
+  });
+
+  it('montre les programmes dans leur onglet', () => {
+    render(
+      <MemoryRouter initialEntries={['/seances?onglet=programmes']}>
+        <Workouts />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('Créer un programme')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Rechercher une séance')).not.toBeInTheDocument();
   });
 });

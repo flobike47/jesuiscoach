@@ -229,3 +229,32 @@ export function workoutCopy(e: AppEvent): Omit<EventInput, 'kind' | 'date'> {
     targetRpe: e.targetRpe ?? null,
   };
 }
+
+/** Marque d'un jour dans le mini-mois de la fiche athlète (maquette U). */
+export type DayMark = 'done' | 'missed' | 'planned' | 'rest' | 'race' | null;
+
+/**
+ * Une marque par jour, par priorité : compétition, repos prescrit, puis les
+ * séances (manquée si au moins une séance passée n'est pas faite ; faite si
+ * toutes le sont ; sinon prévue).
+ */
+export function dayMarks(events: AppEvent[], doneIds: readonly string[], today: string): Record<string, DayMark> {
+  const byDay = new Map<string, AppEvent[]>();
+  for (const e of events) {
+    const d = e.start_date_local.slice(0, 10);
+    byDay.set(d, [...(byDay.get(d) ?? []), e]);
+  }
+  const done = new Set(doneIds);
+  const out: Record<string, DayMark> = {};
+  for (const [day, evs] of byDay) {
+    if (evs.some((e) => e.category?.startsWith('RACE_'))) out[day] = 'race';
+    else if (evs.some((e) => e.kind === 'rest')) out[day] = 'rest';
+    else {
+      const sessions = evs.filter((e) => e.category === 'WORKOUT');
+      if (sessions.length === 0) continue;
+      const allDone = sessions.every((e) => done.has(String(e.id)));
+      out[day] = allDone ? 'done' : day < today ? 'missed' : 'planned';
+    }
+  }
+  return out;
+}

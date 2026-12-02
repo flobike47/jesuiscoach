@@ -7,6 +7,7 @@ import { AlertTriangle, BarChart3, CalendarDays, Clock, Flag, TrendingUp, UserRo
 import { Avatar, Cell, Page, Placeholder, Section, Segmented, FormGauge, SkeletonList } from '@/components/ios';
 import { useAthleteOverview, useMe } from '@/hooks/useCoach';
 import { WeekStrip } from '@/components/calendar/WeekStrip';
+import { MonthCard } from '@/components/calendar/MonthCard';
 import { useGoals } from '@/hooks/useCalendarData';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { PullIndicator } from '@/components/common/PullIndicator';
@@ -103,12 +104,15 @@ export function AthleteView({ id, back, title, account }: { id: string | undefin
             {coach && (
               <Link className="chip" to={`/calendrier?athlete=${enc}`}>
                 <CalendarDays size={16} color="var(--orange)" aria-hidden />
-                Plan
+                Calendrier
               </Link>
             )}
           </div>
 
           {id && <WeekStrip athleteId={id} />}
+
+          {/* Coach : le mois de l'athlète tel qu'il le voit (retours testeurs). */}
+          {id && coach && <MonthCard athleteId={id} athleteName={name} />}
 
           {upcomingRace && (
             <div className="card" style={{ display: 'flex', gap: 12, alignItems: 'center' }}>

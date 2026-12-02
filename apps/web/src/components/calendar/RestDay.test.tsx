@@ -3,11 +3,12 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 import dayjs from 'dayjs';
 import { renderPage } from '@/hooks/test-utils';
 import type { AppEvent } from '@/services/calendarApi';
-import { RestCard } from './RestDay';
+import { RestCard, RestRangeSheet } from './RestDay';
 import { NewEventSheet } from './EventSheets';
 import { CalendarView } from '@/pages/Calendar';
 
-const { create, calendar } = vi.hoisted(() => ({
+const { create, calendar, restRange } = vi.hoisted(() => ({
+  restRange: vi.fn(async () => ({ created: 7, removed: 1, errors: [] })),
   create: vi.fn(async () => ({ event: {} })),
   calendar: { events: [] as AppEvent[] },
 }));
@@ -20,6 +21,7 @@ vi.mock('@/hooks/useCalendarData', () => ({
     remove: { mutateAsync: vi.fn(), isPending: false },
     resync: { mutateAsync: vi.fn(), isPending: false },
   }),
+  useRestRange: () => ({ mutateAsync: restRange, isPending: false }),
   useSeriesMutations: () => ({
     create: { mutateAsync: vi.fn(), isPending: false },
     update: { mutateAsync: vi.fn(), isPending: false },
@@ -91,5 +93,25 @@ describe('CalendarView : repos prescrit dans la semaine', () => {
     renderPage(<CalendarView fixed={{ id: 'a1', title: 'Mon calendrier' }} />);
     expect(screen.getByText('Repos prescrit')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /repos prescrit/i })).not.toBeInTheDocument();
+  });
+});
+
+describe('RestRangeSheet : repos sur une période (retours testeurs)', () => {
+  it('prescrit 7 jours de repos et retire par défaut les séances prévues', async () => {
+    const onClose = vi.fn();
+    const start = dayjs().add(1, 'day').format('YYYY-MM-DD');
+    const planned: AppEvent = { id: 'w', category: 'WORKOUT', name: 'Seuil', start_date_local: `${dayjs().add(2, 'day').format('YYYY-MM-DD')}T00:00:00` };
+    renderPage(<RestRangeSheet athleteId="a1" athleteName="Léa" defaultFrom={start} events={[planned]} onClose={onClose} />);
+    expect(screen.getByText(/Retirées .*Seuil/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Motif'), { target: { value: 'Coupure de Noël' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Prescrire 7 jours de repos' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(restRange).toHaveBeenCalledWith({ athleteId: 'a1', body: { from: start, to: dayjs(start).add(6, 'day').format('YYYY-MM-DD'), reason: 'Coupure de Noël', replace: true } });
+  });
+
+  it('refuse plus de 31 jours', () => {
+    renderPage(<RestRangeSheet athleteId="a1" defaultFrom="2026-12-01" events={[]} onClose={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('Au'), { target: { value: '2027-01-15' } });
+    expect(screen.getByRole('alert')).toHaveTextContent('31 jours au plus');
   });
 });

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import dayjs from 'dayjs';
-import { Frown, Meh, Smile, Laugh, Angry, type LucideIcon, Check, Circle, X } from 'lucide-react';
+import { Frown, Meh, Smile, Laugh, Angry, type LucideIcon, Check, Circle, X, Moon } from 'lucide-react';
 import { Page, Placeholder, Section, Cell, FormGauge, SkeletonList } from '@/components/ios';
 import { useMe, useSaveCheckin, useToday } from '@/hooks/useCoach';
 import { formatDuration, formatLoad, dayShort } from '@/lib/format';
@@ -47,7 +47,29 @@ export default function Today() {
 
       {data && (
         <>
-          {data.workouts.length === 0 && data.activitiesToday.length === 0 && (
+          {/* Repos prescrit par le coach : la consigne du jour, même sans séance. */}
+          {data.rest && (
+            <div className="card" style={{ marginBottom: 12, background: 'color-mix(in srgb, var(--indigo) 16%, var(--cell))' }}>
+              <div className="caption" style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--indigo)' }}>
+                <Moon size={13} aria-hidden /> Repos prescrit par ton coach
+              </div>
+              <div className="title-2" style={{ marginTop: 6 }}>{data.rest.name}</div>
+              {data.rest.description && <p style={{ whiteSpace: 'pre-wrap', margin: '6px 0 0', fontSize: 15 }}>{data.rest.description}</p>}
+            </div>
+          )}
+
+          {/* Débriefings du jour avec le coach */}
+          {(data.meetings ?? []).map((m, i) => (
+            <div key={String(m.id ?? i)} className="card" style={{ marginBottom: 12, display: 'flex', alignItems: 'center', gap: 10 }}>
+              <EntryIcon choice="meeting" size={18} />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div className="headline">{m.name ?? 'Débriefing'}</div>
+                <div className="footnote secondary">Débriefing avec ton coach{eventTime(m) ? ` · ${eventTime(m)}` : ''}</div>
+              </div>
+            </div>
+          ))}
+
+          {data.workouts.length === 0 && data.activitiesToday.length === 0 && !data.rest && (
             <div className="card">
               <div className="headline">Pas de séance prévue</div>
               <div className="footnote secondary" style={{ marginTop: 4 }}>Journée libre : repos ou sortie à l'envie.</div>
