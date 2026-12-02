@@ -152,6 +152,23 @@ describe('teamPlanning', () => {
       expect(counts.free).toBe(1);
     });
 
+    it('compte deux séances le même jour comme deux séances (retours testeurs)', () => {
+      const w = (id: string) => ({ id, name: 'Séance', description: null, sport: 'Ride', load: 50, seconds: 3600, done: false });
+      const athletes: TeamCalendarAthlete[] = [
+        {
+          id: '1',
+          name: 'Alice',
+          ftp: 200,
+          form: 10,
+          groupIds: [],
+          error: null,
+          days: [{ date: '2026-11-23', availability: null, workouts: [w('a'), w('b')], races: [], activities: [] }],
+          load: { planned: 0, done: 0, usual: null },
+        },
+      ];
+      expect(weekCounts(athletes).planned).toBe(2);
+    });
+
     it('ne compte pas un jour de repos prescrit comme case libre', () => {
       const athletes: TeamCalendarAthlete[] = [
         {

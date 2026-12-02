@@ -108,7 +108,8 @@ export function weekCounts(athletes: TeamCalendarAthlete[]): { planned: number; 
   for (const athlete of athletes) {
     for (const day of athlete.days) {
       if (day.workouts.length > 0) {
-        planned += 1;
+        // Une case peut porter plusieurs séances : on compte les séances, pas les jours.
+        planned += day.workouts.length;
       } else if (day.availability === null && !day.rest) {
         free += 1;
       }
