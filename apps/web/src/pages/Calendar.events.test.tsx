@@ -63,7 +63,7 @@ function renderWeek() {
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={['/plan']}>
-        <CalendarView fixed={{ id: 'athlete-1', title: 'Mon plan' }} account={false} />
+        <CalendarView fixed={{ id: 'athlete-1', title: 'Mon calendrier' }} account={false} />
       </MemoryRouter>
     </QueryClientProvider>,
   );

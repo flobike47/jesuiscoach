@@ -132,7 +132,7 @@ export function RaceBlockSheet({
         await savePlan({ name: `${race.name} — suite`, workouts });
       }
     } catch (e) {
-      failed.push(`Plan « ${race.name} — suite » non enregistré : ${(e as Error).message}`);
+      failed.push(`Programme « ${race.name} — suite » non enregistré : ${(e as Error).message}`);
     }
     setCreating(false);
     if (failed.length) return setError(`${sent.length - failed.length} séance(s) envoyée(s). Non créées : ${failed.join(' · ')}`);

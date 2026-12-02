@@ -142,7 +142,7 @@ export default function Settings() {
       )}
 
       {demo && (
-        <Section header="Démo" footer="La démo côté athlète montre l'app telle que la voit Julie : séance du jour, ressenti, plan et progrès.">
+        <Section header="Démo" footer="La démo côté athlète montre l'app telle que la voit Julie : séance du jour, ressenti, calendrier et progrès.">
           <Cell
             inset={52}
             leading={<Repeat size={20} color="var(--purple)" aria-hidden />}

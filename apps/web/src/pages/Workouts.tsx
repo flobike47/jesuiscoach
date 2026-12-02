@@ -221,7 +221,7 @@ export default function Workouts() {
       </Section>
       {library.isError && <p className="section-footer">Bibliothèque Intervals.icu indisponible pour le moment.</p>}
 
-      <Section header="Plans" footer="Une suite de séances sur plusieurs semaines, envoyée d’un coup dans le calendrier des athlètes.">
+      <Section header="Programmes" footer="Une suite de séances sur plusieurs semaines, envoyée d’un coup dans le calendrier des athlètes.">
         {(plans.data?.plans ?? []).map((p) => {
           const weeks = Math.floor(Math.max(0, ...p.workouts.map((w) => w.day)) / 7) + 1;
           return (
@@ -236,7 +236,7 @@ export default function Workouts() {
             />
           );
         })}
-        <Cell onClick={() => setPlanOpen({ plan: null })} title={<span style={{ color: 'var(--tint)' }}>Créer un plan</span>} />
+        <Cell onClick={() => setPlanOpen({ plan: null })} title={<span style={{ color: 'var(--tint)' }}>Créer un programme</span>} />
         <Cell
           onClick={() => setRecurring(true)}
           inset={52}
