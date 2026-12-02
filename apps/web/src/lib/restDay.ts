@@ -14,7 +14,10 @@ export const USUAL_REST_LABEL = 'Repos habituel';
 export const isPrescribedRest = (e: Pick<AppEvent, 'kind'>): boolean => e.kind === 'rest';
 
 /** Note ordinaire : catégorie NOTE, mais pas un repos prescrit. */
-export const isPlainNote = (e: Pick<AppEvent, 'kind' | 'category'>): boolean => e.category === 'NOTE' && !isPrescribedRest(e);
+export const isPlainNote = (e: Pick<AppEvent, 'kind' | 'category'>): boolean => e.category === 'NOTE' && !isPrescribedRest(e) && e.kind !== 'meeting';
+
+/** Débriefing ou appel avec le coach (NOTE chez Intervals.icu). */
+export const isMeeting = (e: Pick<AppEvent, 'kind'>): boolean => e.kind === 'meeting';
 
 /** Jours (AAAA-MM-JJ) qui portent un repos prescrit. */
 export function prescribedRestDays(events: AppEvent[]): Set<string> {

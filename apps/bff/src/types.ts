@@ -1,3 +1,4 @@
+import type { SessionSport } from './lib/sport.js';
 /** Sous-ensemble des réponses Intervals.icu utilisé par l'app (champs à confirmer au spike API). */
 
 export interface IntervalsAthlete {
@@ -112,16 +113,20 @@ export interface NewCalendarEvent {
   date: string;
   name: string;
   description?: string;
-  /** Sport (`type` Intervals.icu) ; absent pour une note. */
-  sport?: 'Ride' | 'Run' | 'Swim';
+  /** Heure de début (HH:MM) ; absente = début de journée. */
+  time?: string | null;
+  /** Sport de l'app, traduit en `type` Intervals.icu par le client ; absent pour une note. */
+  sport?: SessionSport;
 }
 
 /** Modification partielle d'un événement (seuls les champs fournis changent). */
 export interface CalendarEventPatch {
+  /** Toujours envoyée avec `time` : Intervals.icu attend la date et l'heure ensemble. */
   date?: string;
+  time?: string | null;
   name?: string;
   description?: string;
-  sport?: 'Ride' | 'Run' | 'Swim';
+  sport?: SessionSport;
   category?: CalendarCategory;
 }
 

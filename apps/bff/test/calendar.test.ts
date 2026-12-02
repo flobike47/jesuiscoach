@@ -7,6 +7,9 @@ const row = (over: Partial<CalendarRow> = {}): CalendarRow => ({
   kind: 'workout',
   sport: 'Ride',
   day: '2026-12-01',
+  startTime: null,
+  durationSec: null,
+  targetRpe: null,
   name: 'Endurance',
   description: null,
   racePriority: null,
@@ -36,6 +39,9 @@ describe('validateEventInput', () => {
     expect(validateEventInput({ kind: 'race', date: '2026-12-01', name: '  Marmotte ', racePriority: 'A', raceDistanceM: 175000, raceGoal: 'finir' })).toEqual({
       kind: 'race',
       date: '2026-12-01',
+      startTime: null,
+      durationSec: null,
+      targetRpe: null,
       name: 'Marmotte',
       description: null,
       sport: null,
@@ -62,6 +68,9 @@ describe('validateEventInput : repos prescrit', () => {
     expect(validateEventInput({ kind: 'rest', date: '2026-12-01', sport: 'Ride', racePriority: 'A' })).toEqual({
       kind: 'rest',
       date: '2026-12-01',
+      startTime: null,
+      durationSec: null,
+      targetRpe: null,
       name: 'Repos',
       description: null,
       sport: null,
@@ -189,5 +198,42 @@ describe('validateGoalInput', () => {
     expect(() => validateGoalInput({ title: 'X', metric: 'poids' })).toThrow('métrique invalide');
     expect(() => validateGoalInput({ title: 'X', targetValue: -1 })).toThrow('valeur cible invalide');
     expect(() => validateGoalInput({ title: 'X', dueDay: '2026-13' })).toThrow('dueDay invalide');
+  });
+});
+
+describe('types de séance (renfo, mobilité, débriefing)', () => {
+  it('valide une renfo avec heure, durée et effort ; les ignore là où ils n’ont pas de sens', () => {
+    expect(validateEventInput({ kind: 'workout', sport: 'Strength', date: '2026-12-01', name: 'Renfo', startTime: '18:30', durationSec: 2700, targetRpe: 6 })).toMatchObject({
+      sport: 'Strength',
+      startTime: '18:30',
+      durationSec: 2700,
+      targetRpe: 6,
+    });
+    expect(validateEventInput({ kind: 'rest', date: '2026-12-01', startTime: '08:00', durationSec: 600 })).toMatchObject({ startTime: null, durationSec: null });
+    expect(validateEventInput({ kind: 'meeting', sport: 'Ride', date: '2026-12-01', name: 'Bilan', startTime: '19:00', targetRpe: 3 })).toMatchObject({
+      kind: 'meeting',
+      sport: null,
+      startTime: '19:00',
+      targetRpe: null,
+    });
+  });
+
+  it('refuse une heure, une durée ou un effort hors bornes', () => {
+    const base = { kind: 'workout', sport: 'Mobility', date: '2026-12-01', name: 'Mobilité' };
+    expect(() => validateEventInput({ ...base, startTime: '7:30' })).toThrow(/heure/);
+    expect(() => validateEventInput({ ...base, durationSec: 86_401 })).toThrow(/durée/);
+    expect(() => validateEventInput({ ...base, targetRpe: 11 })).toThrow(/effort/);
+    expect(validateEventPatch({ startTime: null, targetRpe: 4 })).toEqual({ startTime: null, targetRpe: 4 });
+  });
+
+  it('recopie un débriefing en NOTE', () => {
+    expect(categoryOf('meeting', null)).toBe('NOTE');
+  });
+
+  it('importe WeightTraining en renfo, Yoga en mobilité, un type inconnu en « Other », avec l’heure', () => {
+    expect(importedFields(ev({ type: 'WeightTraining', start_date_local: '2026-12-01T18:30:00' }))).toMatchObject({ sport: 'Strength', startTime: '18:30' });
+    expect(importedFields(ev({ type: 'Yoga' }))).toMatchObject({ sport: 'Mobility', startTime: null });
+    expect(importedFields(ev({ type: 'Walk' }))).toMatchObject({ sport: 'Other' });
+    expect(importedFields(ev({ type: 'VirtualRide' }))).toMatchObject({ sport: 'Ride' });
   });
 });

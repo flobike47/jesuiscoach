@@ -150,7 +150,7 @@ export async function registerCalendarRoutes(app: FastifyInstance) {
         const blockedBy = blocked.get(id);
         if (blockedBy) return { id, ok: false as const, blocked: true as const, syncStatus: 'error' as const, error: blockedBy };
         try {
-          const row = await createEvent(id, { kind: 'workout', ...workout, description: workout.description, racePriority: null, raceDistanceM: null, raceGoal: null }, 'coach');
+          const row = await createEvent(id, { kind: 'workout', ...workout, description: workout.description, racePriority: null, raceDistanceM: null, raceGoal: null, startTime: null, durationSec: null, targetRpe: null }, 'coach');
           return {
             id,
             ok: row.syncStatus === 'synced',
