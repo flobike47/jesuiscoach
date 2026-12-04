@@ -22,7 +22,6 @@ describe('ressenti sur sa sortie (athlète)', () => {
     const { rerender } = mine(null);
     fireEvent.pointerDown(screen.getByRole('radio', { name: 'Bien' }));
     fireEvent.pointerDown(screen.getByRole('radio', { name: '7' }));
-    fireEvent.click(screen.getByText('Ajouter un mot'));
     fireEvent.change(screen.getByLabelText('Un mot pour ton coach'), { target: { value: '  Jambes lourdes ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(mutation.mutateAsync).toHaveBeenCalledWith({ feeling: 4, rpe: 7, note: 'Jambes lourdes' }));
