@@ -105,7 +105,10 @@ export class IntervalsClient {
    * champs sont envoyés : nom et description ne sont jamais touchés.
    */
   async updateActivity(activityId: string, patch: ActivityPatch): Promise<void> {
-    await this.http.put(`/activity/${encodeURIComponent(activityId)}`, { feel: patch.feel, icu_rpe: patch.icu_rpe });
+    const body: ActivityPatch = {};
+    if (patch.feel !== undefined) body.feel = patch.feel;
+    if (patch.icu_rpe !== undefined) body.icu_rpe = patch.icu_rpe;
+    await this.http.put(`/activity/${encodeURIComponent(activityId)}`, body);
   }
 
   /** Streams affichés d'une sortie (un point par seconde) ; les types absents sont omis. */

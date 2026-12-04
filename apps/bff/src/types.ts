@@ -100,10 +100,13 @@ export interface IntervalsActivity {
   icu_rpe?: number | null;
 }
 
-/** Champs d'une sortie que l'app modifie dans Intervals.icu (scope ACTIVITY:WRITE). */
+/**
+ * Champs d'une sortie que l'app modifie dans Intervals.icu (scope ACTIVITY:WRITE).
+ * Champ absent : inchangé ; null : effacé.
+ */
 export interface ActivityPatch {
-  feel: number | null;
-  icu_rpe: number | null;
+  feel?: number | null;
+  icu_rpe?: number | null;
 }
 
 export interface IntervalsEvent {

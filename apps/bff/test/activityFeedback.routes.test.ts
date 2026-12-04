@@ -118,7 +118,8 @@ describe('ressenti par sortie (PUT /api/me/activities/:id/feedback)', () => {
     await grant('ACTIVITY:WRITE,CALENDAR:WRITE');
     const log = app.log;
     expect(await sendPendingFeedback({ id: USER_B, athleteId: 'iB' }, log)).toBe(1);
-    expect(state.puts).toEqual([{ activityId: 'a1', patch: { feel: 4, icu_rpe: null } }]);
+    // Effort non saisi : pas envoyé (celui de la montre, s'il existe, reste).
+    expect(state.puts).toEqual([{ activityId: 'a1', patch: { feel: 4 } }]);
     // Déjà envoyé : rien à refaire.
     expect(await sendPendingFeedback({ id: USER_B, athleteId: 'iB' }, log)).toBe(0);
   });
@@ -132,6 +133,18 @@ describe('ressenti par sortie (PUT /api/me/activities/:id/feedback)', () => {
 
     state.putError = null;
     expect((await put('a1', { feeling: 3, rpe: 5 })).json().feedback.sync).toBe('sent');
+    expect(state.puts).toHaveLength(1);
+  });
+
+  it('effacer un effort déjà envoyé l’efface aussi dans Intervals.icu', async () => {
+    await put('a1', { feeling: 4, rpe: 7 });
+    await put('a1', { feeling: 4 });
+    expect(state.puts.at(-1)).toEqual({ activityId: 'a1', patch: { feel: 2, icu_rpe: null } });
+  });
+
+  it('scope inconnu (vide) : l’envoi est tenté', async () => {
+    await grant('');
+    expect((await put('a1', { feeling: 3 })).json().feedback.sync).toBe('sent');
     expect(state.puts).toHaveLength(1);
   });
 
