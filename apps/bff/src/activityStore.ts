@@ -5,7 +5,7 @@ import type { ActivityRecord, BestRecord, ComputedRecord, StreamsStatus, Summary
 import { dbProfileStore } from './db/profileRepo.js';
 import { demoProfileStore } from './demoProfile.js';
 import { fitnessSeries, type FitnessDay } from './lib/fitness.js';
-import { computeMetrics, seriesFromStreams, type ActivityMetrics, type RawSeries, type Thresholds } from './lib/metrics.js';
+import { computeMetrics, seriesFromStreams, type RawSeries, type Thresholds } from './lib/metrics.js';
 import type { PhysioValues, StoredProfile } from './lib/profile.js';
 import { sportOf, type Sport } from './lib/sport.js';
 import { ftpOf, isoDay } from './lib/summary.js';
@@ -131,7 +131,7 @@ function memoryBackend(athleteId: string): ActivityBackend {
       const out: BestRecord[] = [];
       for (const [id, list] of mem.bests) {
         const r = mem.rows.get(id);
-        if (!r || !inWindow(r, from, to)) continue;
+        if (!r || r.sport !== 'Ride' || !inWindow(r, from, to)) continue;
         for (const b of list) out.push({ activityId: id, name: r.name, startLocal: r.startLocal, secs: b.secs, watts: b.watts });
       }
       return out;
@@ -251,9 +251,10 @@ export function fromProfile(p: StoredProfile): Record<Sport, Thresholds> {
   const restingHr = p.identity.restingHr ?? null;
   return {
     Ride: { ftp: ride.ftp, lthr: ride.lthr, maxHr: ride.maxHr, restingHr, thresholdSpeed: null },
-    // La puissance (FTP) vient du vélo pour tous les sports.
-    Run: { ftp: ride.ftp, lthr: run.lthr, maxHr: run.maxHr, restingHr, thresholdSpeed: run.thresholdSecs ? 1000 / run.thresholdSecs : null },
-    Swim: { ftp: ride.ftp, lthr: swim.lthr, maxHr: swim.maxHr, restingHr, thresholdSpeed: swim.thresholdSecs ? 100 / swim.thresholdSecs : null },
+    // Chaque sport a sa FTP : la puissance de course (capteur, montre) ne se
+    // compare pas à la FTP vélo. Pas de FTP course → charge au cardio ou à l'allure.
+    Run: { ftp: run.ftp, lthr: run.lthr, maxHr: run.maxHr, restingHr, thresholdSpeed: run.thresholdSecs ? 1000 / run.thresholdSecs : null },
+    Swim: { ftp: null, lthr: swim.lthr, maxHr: swim.maxHr, restingHr, thresholdSpeed: swim.thresholdSecs ? 100 / swim.thresholdSecs : null },
   };
 }
 
@@ -266,8 +267,8 @@ export function fromIntervals(info: IntervalsAthlete): Record<Sport, Thresholds>
   const restingHr = info.icu_resting_hr ?? null;
   return {
     Ride: { ftp, lthr: ride?.lthr ?? null, maxHr: ride?.max_hr ?? null, restingHr, thresholdSpeed: null },
-    Run: { ftp, lthr: run?.lthr ?? null, maxHr: run?.max_hr ?? null, restingHr, thresholdSpeed: run?.threshold_pace ?? null },
-    Swim: { ftp, lthr: swim?.lthr ?? null, maxHr: swim?.max_hr ?? null, restingHr, thresholdSpeed: swim?.threshold_pace ?? null },
+    Run: { ftp: run?.ftp ?? null, lthr: run?.lthr ?? null, maxHr: run?.max_hr ?? null, restingHr, thresholdSpeed: run?.threshold_pace ?? null },
+    Swim: { ftp: null, lthr: swim?.lthr ?? null, maxHr: swim?.max_hr ?? null, restingHr, thresholdSpeed: swim?.threshold_pace ?? null },
   };
 }
 
@@ -308,19 +309,33 @@ export function summaryOf(a: IntervalsActivity): SummaryRecord[] {
 
 /* ---------- Calculs et ingestion ---------- */
 
-const sportOfRow = (r: ActivityRecord): Sport => sportOf(r.typeRaw) ?? 'Ride';
+/** Sport d'une sortie stockée ; null hors vélo, course et natation (renfo, aviron…). */
+const sportOfRow = (r: ActivityRecord): Sport | null => sportOf(r.typeRaw);
 
-function toComputed(m: ActivityMetrics, sport: Sport, th: Record<Sport, Thresholds>): ComputedRecord {
+/**
+ * Seuils servant au calcul d'une sortie : ceux de son sport. Hors vélo,
+ * course et natation, ni FTP ni allure (une puissance d'aviron ne se compare
+ * pas à la FTP vélo) : la charge vient du cardio.
+ */
+export function thresholdsFor(th: Record<Sport, Thresholds>, sport: Sport | null): Thresholds {
+  return sport ? th[sport] : { ...th.Ride, ftp: null, thresholdSpeed: null };
+}
+
+/** Calculs d'une sortie avec les seuils de son sport ; records de puissance pour le vélo seulement. */
+function computeFor(series: RawSeries, th: Record<Sport, Thresholds>, sport: Sport | null): ComputedRecord {
+  const t = thresholdsFor(th, sport);
+  const m = computeMetrics(series, t, sport ?? 'Ride');
   return {
     weightedWatts: m.weightedWatts,
     intensity: m.intensity,
     load: m.load,
     loadMethod: m.loadMethod,
-    ftpUsed: th.Ride.ftp,
-    lthrUsed: th[sport].lthr,
+    ftpUsed: t.ftp,
+    lthrUsed: t.lthr,
     powerZoneSecs: m.powerZoneSecs,
     hrZoneSecs: m.hrZoneSecs,
-    bests: m.bests,
+    // La courbe de puissance est celle du vélo : la course n'y entre pas.
+    bests: sport === 'Ride' ? m.bests : [],
   };
 }
 
@@ -349,8 +364,7 @@ export async function ingestOne(
       return 'none';
     }
     await backend.saveStreams(id, series);
-    const sport = sportOfRow(row);
-    await backend.saveComputed(id, toComputed(computeMetrics(series, th[sport], sport), sport, th), 'stored');
+    await backend.saveComputed(id, computeFor(series, th, sportOfRow(row)), 'stored');
     return 'stored';
   } catch (err) {
     onError(err);
@@ -380,15 +394,19 @@ export async function storeSyncedActivities(
  * calcul, à partir des courbes stockées : aucun appel à Intervals.icu.
  */
 export async function recomputeStored(ctx: StoreContext, th: Record<Sport, Thresholds>, limit = 200): Promise<number> {
+  // Même source que `computeFor` (seuils du sport de la sortie) : une sortie
+  // recalculée n'est plus périmée au passage suivant.
   const stale = (await ctx.backend.stored(2000))
-    .filter((r) => (r.ftpUsed ?? null) !== (th.Ride.ftp ?? null) || (r.lthrUsed ?? null) !== (th[sportOfRow(r)].lthr ?? null))
+    .filter((r) => {
+      const t = thresholdsFor(th, sportOfRow(r));
+      return (r.ftpUsed ?? null) !== (t.ftp ?? null) || (r.lthrUsed ?? null) !== (t.lthr ?? null);
+    })
     .slice(0, limit);
   let done = 0;
   for (const r of stale) {
     const series = await ctx.backend.loadStreams(r.id);
     if (!series) continue;
-    const sport = sportOfRow(r);
-    await ctx.backend.saveComputed(r.id, toComputed(computeMetrics(series, th[sport], sport), sport, th), 'stored');
+    await ctx.backend.saveComputed(r.id, computeFor(series, th, sportOfRow(r)), 'stored');
     done++;
   }
   return done;

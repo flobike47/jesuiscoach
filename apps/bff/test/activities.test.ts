@@ -105,6 +105,62 @@ describe('ingestion des sorties', () => {
     expect(await recomputeStored(ctxB, { Ride: { ftp: 300, lthr: 170, maxHr: 190, restingHr: null, thresholdSpeed: null }, Run: { ftp: 300, lthr: null, maxHr: null, restingHr: null, thresholdSpeed: null }, Swim: { ftp: 300, lthr: null, maxHr: null, restingHr: null, thresholdSpeed: null } })).toBe(0);
   });
 
+  it('course avec puissance sans FTP course : ni puissance ni records, charge au cardio', async () => {
+    const info: IntervalsAthlete = { id: 'iB', sportSettings: [{ types: ['Ride'], ftp: 250, lthr: 170, max_hr: 190 }, { types: ['Run'], lthr: 170, max_hr: 190 }] };
+    const { source } = fakeSource();
+    (source.athlete as ReturnType<typeof vi.fn>).mockResolvedValue(info);
+    await storeSyncedActivities(ctxB, 'iB', source, [{ ...ride('r1', '2026-11-24'), type: 'Run' }], new Set(['r1']), noError);
+    const [row] = await rows<{ load_method: string; ftp_used: number | null; intensity: string | null; load: string }>('activities');
+    // Avant : la FTP vélo (250 W) servait aussi à la course.
+    expect(row).toMatchObject({ load_method: 'hr', ftp_used: null, intensity: null });
+    expect(Number(row.load)).toBe(100);
+    expect(await rows('activity_bests')).toHaveLength(0);
+  });
+
+  it('course avec sa propre FTP : charge à la puissance, mais hors de la courbe de puissance vélo', async () => {
+    const info: IntervalsAthlete = { id: 'iB', sportSettings: [{ types: ['Ride'], ftp: 250 }, { types: ['Run'], ftp: 300 }] };
+    const { source } = fakeSource();
+    (source.athlete as ReturnType<typeof vi.fn>).mockResolvedValue(info);
+    await storeSyncedActivities(ctxB, 'iB', source, [{ ...ride('r2', '2026-11-24'), type: 'Run' }], new Set(['r2']), noError);
+    const [row] = await rows<{ load_method: string; ftp_used: number }>('activities');
+    expect(row).toMatchObject({ load_method: 'power', ftp_used: 300 });
+    expect(await rows('activity_bests')).toHaveLength(0);
+  });
+
+  it('une course calculée à tort avec la FTP vélo est recalculée une seule fois', async () => {
+    const { source } = fakeSource();
+    await storeSyncedActivities(ctxB, 'iB', source, [{ ...ride('r3', '2026-11-24'), type: 'Run' }], new Set(['r3']), noError);
+    const th = (runFtp: number | null) => ({
+      Ride: { ftp: 250, lthr: 170, maxHr: 190, restingHr: null, thresholdSpeed: null },
+      Run: { ftp: runFtp, lthr: 170, maxHr: 190, restingHr: null, thresholdSpeed: null },
+      Swim: { ftp: null, lthr: null, maxHr: null, restingHr: null, thresholdSpeed: null },
+    });
+    // État d'avant le correctif : la course calculée avec la FTP vélo.
+    expect(await recomputeStored(ctxB, th(250))).toBe(1);
+    expect((await rows<{ ftp_used: number }>('activities'))[0].ftp_used).toBe(250);
+    // Correctif : FTP course inconnue → un recalcul au cardio, puis plus rien.
+    expect(await recomputeStored(ctxB, th(null))).toBe(1);
+    expect((await rows<{ load_method: string; ftp_used: number | null }>('activities'))[0]).toMatchObject({ load_method: 'hr', ftp_used: null });
+    expect(await recomputeStored(ctxB, th(null))).toBe(0);
+  });
+
+  it('une activité hors vélo, course et natation (aviron) ne prend pas la FTP vélo', async () => {
+    const { source } = fakeSource();
+    await storeSyncedActivities(ctxB, 'iB', source, [{ ...ride('w1', '2026-11-24'), type: 'Rowing' }], new Set(['w1']), noError);
+    const [row] = await rows<{ load_method: string; ftp_used: number | null }>('activities');
+    expect(row).toMatchObject({ load_method: 'hr', ftp_used: null });
+    expect(await rows('activity_bests')).toHaveLength(0);
+  });
+
+  it('la courbe de puissance ne lit que les records des sorties vélo', async () => {
+    const { source } = fakeSource();
+    await storeSyncedActivities(ctxB, 'iB', source, [ride('b1', '2026-11-24')], new Set(['b1']), noError);
+    expect((await ctxB.backend.bests('2026-11-01', '2026-11-30')).length).toBeGreaterThan(0);
+    // Records restés d'avant le correctif sur une course : ignorés.
+    await storeSyncedActivities(ctxB, 'iB', source, [{ ...ride('b1', '2026-11-24'), type: 'Run' }], new Set(), noError);
+    expect(await ctxB.backend.bests('2026-11-01', '2026-11-30')).toEqual([]);
+  });
+
   it("ne lit jamais les sorties d'un autre athlète", async () => {
     const { source } = fakeSource();
     await storeSyncedActivities(ctxB, 'iB', source, [ride('a6', '2026-11-24')], new Set(['a6']), noError);

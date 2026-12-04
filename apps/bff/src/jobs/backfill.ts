@@ -81,10 +81,13 @@ export async function backfillAthlete(
     }
   }
 
-  // 3. Seuils changés dans la fiche : recalcul depuis les courbes stockées, sans appel.
+  // 3. Seuils changés (fiche, ou Intervals.icu sans fiche) : recalcul depuis les
+  // courbes stockées. Sans fiche, les seuils viennent du profil Intervals.icu en
+  // cache (6 h) : au plus une lecture de temps en temps, jamais une par sortie.
   let recomputed = 0;
   const profile = await ctx.profile();
-  if (profile) recomputed = await recomputeStored(ctx, fromProfile(profile));
+  const th = profile ? fromProfile(profile) : await thresholdsOf(ctx, () => source.athlete(id)).catch(() => null);
+  if (th) recomputed = await recomputeStored(ctx, th);
 
   return { summaries, streams, recomputed };
 }
