@@ -10,9 +10,9 @@ import { weekdayOf } from '@/lib/batchSend';
 import { SERIES_MAX_OCCURRENCES, seriesDays } from '@/lib/recurrence';
 import { RepeatFields, type RepeatValue } from './RepeatFields';
 import { convertForSport } from '@/lib/workoutBlocks';
-import { eventTime, isEndurance, SESSION_SPORTS, sessionSportOf, type SessionSport } from '@/lib/sessionType';
+import { DEFAULT_FREE_MINUTES, eventTime, isEndurance, SESSION_SPORTS, sessionSportOf, type SessionSport } from '@/lib/sessionType';
 import type { AppEvent, EventInput, EventPatch, RacePriority } from '@/services/calendarApi';
-import { DEFAULT_FREE_MINUTES, DurationRow, EntryTypePicker, FreeSessionFields, TimeField, TimeRow, type EntryChoice } from './SessionFields';
+import { DurationRow, EntryTypePicker, FreeSessionFields, TimeField, TimeRow, type EntryChoice } from './SessionFields';
 
 /** Passage d'un sport à l'autre : la structure suit entre sports d'endurance ; sinon le texte reste (consignes). */
 function convertDescription(text: string, from: SessionSport, to: SessionSport): string {

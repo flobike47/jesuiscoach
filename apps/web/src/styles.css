@@ -1165,6 +1165,12 @@ html[data-nav='tab']::view-transition-old(root) { animation: 120ms ease-out both
   justify-content: space-between;
   gap: 12px;
 }
+/* Même hauteur pour toutes les lignes d'un formulaire : le champ (44 px) porte la cible, pas la marge. */
+.cell.picker-row {
+  min-height: 50px;
+  padding-top: 3px;
+  padding-bottom: 3px;
+}
 .picker-field {
   position: relative;
   flex: 1;

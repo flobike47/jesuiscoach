@@ -22,6 +22,16 @@ const { icu } = vi.hoisted(() => ({
     nextId: 1000,
   },
 }));
+/** Notifications : push configuré, envois enregistrés (aucun appareil réel). */
+const { pushes } = vi.hoisted(() => ({ pushes: [] as Array<{ userId: string; payload: { title: string; body: string } }> }));
+vi.mock('../src/push.js', async (orig) => ({
+  ...(await orig<typeof import('../src/push.js')>()),
+  pushConfigured: true,
+  sendToUser: async (userId: string, payload: { title: string; body: string }) => {
+    pushes.push({ userId, payload });
+    return { devices: 1, sent: 1, failures: [] };
+  },
+}));
 const notFound = () => Object.assign(new Error('introuvable'), { status: 404 });
 const outage = () => new Error('Intervals.icu indisponible');
 
@@ -546,15 +556,27 @@ describe('repos sur une période (coach)', () => {
     const res = await call('POST', restUrl, 'token-a', { from: addDays(1), to: addDays(4), reason: 'Coupure', replace: true });
     expect(res.statusCode).toBe(200);
     // 4 jours, dont un déjà en repos : 3 repos créés ; la séance du jour 2 retirée.
-    expect(res.json()).toEqual({ created: 3, removed: 1, errors: [] });
+    expect(res.json()).toEqual({ created: 3, removed: 1, errors: [], notified: false });
     const evs = (await call('GET', `${cal()}?from=${addDays(1)}&to=${addDays(4)}`, 'token-a')).json().events;
     expect(evs.map((e: { kind: string }) => e.kind)).toEqual(['rest', 'rest', 'rest', 'rest']);
   });
 
   it('sans replace, laisse les séances prévues à côté du repos', async () => {
     await call('POST', eventsUrl(), 'token-a', { kind: 'workout', sport: 'Ride', date: addDays(2), name: 'Seuil' });
-    expect((await call('POST', restUrl, 'token-a', { from: addDays(2), to: addDays(2) })).json()).toEqual({ created: 1, removed: 0, errors: [] });
+    expect((await call('POST', restUrl, 'token-a', { from: addDays(2), to: addDays(2) })).json()).toEqual({ created: 1, removed: 0, errors: [], notified: false });
     expect((await rows('calendar_events')).map((r) => r.kind).sort()).toEqual(['rest', 'workout']);
+  });
+
+  it('« Prévenir » : une notification avec les dates, jamais le motif ; rien sans notify', async () => {
+    pushes.length = 0;
+    await call('POST', restUrl, 'token-a', { from: addDays(1), to: addDays(1), reason: 'Tendinite' });
+    expect(pushes).toHaveLength(0);
+    const res = await call('POST', restUrl, 'token-a', { from: addDays(2), to: addDays(4), reason: 'Tendinite', notify: true });
+    expect(res.json().notified).toBe(true);
+    expect(pushes).toEqual([{ userId: USER_B, payload: expect.objectContaining({ title: 'Repos prescrit par ton coach' }) }]);
+    expect(pushes[0].payload.body).toMatch(/^Repos du \d+ \S+ au \d+ \S+$/);
+    expect(JSON.stringify(pushes)).not.toContain('Tendinite');
+    expect((await call('POST', restUrl, 'token-a', { from: addDays(5), to: addDays(5), notify: 'oui' })).statusCode).toBe(400);
   });
 
   it('réservé au coach, 31 jours au plus, pas dans le passé', async () => {

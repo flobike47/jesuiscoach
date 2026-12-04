@@ -126,9 +126,6 @@ export function DurationRow({ minutes, onMinutes }: { minutes: number | null; on
   );
 }
 
-/** Durée proposée à la création d'une séance libre (maquettes J et P). */
-export const DEFAULT_FREE_MINUTES: Partial<Record<SessionSport, number>> = { Strength: 45, Mobility: 30 };
-
 /**
  * Effort ressenti visé, de 1 à 10, sur une rangée qui défile (maquette P :
  * cibles de 44 px, la valeur choisie amenée au centre) ; un second toucher

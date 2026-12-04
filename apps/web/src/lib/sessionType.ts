@@ -72,3 +72,6 @@ export function formatMinutes(seconds: number): string {
   const rest = min % 60;
   return rest ? `${h} h ${String(rest).padStart(2, '0')}` : `${h} h`;
 }
+
+/** Durée proposée à la création d'une séance libre (maquettes J et P), en minutes. */
+export const DEFAULT_FREE_MINUTES: Partial<Record<SessionSport, number>> = { Strength: 45, Mobility: 30 };
