@@ -204,14 +204,54 @@ export const STARTERS: Record<Sport, string> = {
   Swim: '- 300mtr 70% Pace\n\n4x\n- 100mtr 90% Pace\n- 20s 40% Pace\n\n- 200mtr 65% Pace',
 };
 
+/** Une zone d'intensité, en % de la référence de la cible (bornes incluses). */
+export interface Zone {
+  id: string;
+  name: string;
+  low: number;
+  high: number;
+}
+
 /**
- * Couleur d'un palier selon la zone : puissance (% FTP, Coggan), cardio
- * (% FC seuil, Friel) ou allure (% de l'allure seuil).
+ * Zones de l'éditeur et de leurs couleurs : puissance (% FTP, Coggan), cardio
+ * (% FC seuil, Friel) et allure (% de l'allure seuil). Six zones chacune, une
+ * couleur par zone ; au-delà de la dernière, même couleur qu'elle.
  */
+export const ZONES: Record<'power' | 'hr' | 'pace', Zone[]> = {
+  power: [
+    { id: 'Z1', name: 'Récupération', low: 40, high: 55 },
+    { id: 'Z2', name: 'Endurance', low: 56, high: 75 },
+    { id: 'Z3', name: 'Tempo', low: 76, high: 90 },
+    { id: 'Z4', name: 'Seuil', low: 91, high: 105 },
+    { id: 'Z5', name: 'VO2max', low: 106, high: 120 },
+    { id: 'Z6', name: 'Anaérobie', low: 121, high: 150 },
+  ],
+  hr: [
+    { id: 'Z1', name: 'Récupération', low: 65, high: 80 },
+    { id: 'Z2', name: 'Endurance', low: 81, high: 89 },
+    { id: 'Z3', name: 'Tempo', low: 90, high: 93 },
+    { id: 'Z4', name: 'Sous le seuil', low: 94, high: 99 },
+    { id: 'Z5a', name: 'Seuil', low: 100, high: 102 },
+    { id: 'Z5b', name: 'VO2max', low: 103, high: 106 },
+  ],
+  pace: [
+    { id: 'Z1', name: 'Récupération', low: 70, high: 77 },
+    { id: 'Z2', name: 'Endurance', low: 78, high: 87 },
+    { id: 'Z3', name: 'Tempo', low: 88, high: 94 },
+    { id: 'Z4', name: 'Seuil', low: 95, high: 100 },
+    { id: 'Z5', name: 'VO2max', low: 101, high: 107 },
+    { id: 'Z6', name: 'Vitesse', low: 108, high: 115 },
+  ],
+};
+
+export const ZONE_COLORS = ['var(--label-3)', 'var(--blue)', 'var(--green)', 'var(--yellow)', 'var(--orange)', 'var(--red)'];
+
+/** % FC max (mode texte seulement) : limites de Z2 à Z6. */
+const HRMAX_BOUNDS = [68, 83, 88, 93, 97];
+
+/** Couleur d'un palier selon sa zone (voir `ZONES`). */
 export function zoneColor(pct: number, target: TargetKind = 'power'): string {
-  const bounds =
-    target === 'hr' ? [81, 90, 94, 100, 103] : target === 'hrmax' ? [68, 83, 88, 93, 97] : target === 'pace' ? [78, 88, 95, 101, 108] : [56, 76, 91, 106, 121];
-  const colors = ['var(--label-3)', 'var(--blue)', 'var(--green)', 'var(--yellow)', 'var(--orange)', 'var(--red)'];
+  const bounds = target === 'hrmax' ? HRMAX_BOUNDS : ZONES[target].slice(1).map((z) => z.low);
   const i = bounds.findIndex((b) => pct < b);
-  return colors[i < 0 ? bounds.length : i];
+  return ZONE_COLORS[i < 0 ? bounds.length : i];
 }

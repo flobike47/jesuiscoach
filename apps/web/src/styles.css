@@ -362,6 +362,34 @@ a.cell:active {
 .pill.warn { color: var(--orange); background: color-mix(in srgb, var(--orange) 16%, transparent); }
 .pill.ok { color: var(--green); background: color-mix(in srgb, var(--green) 16%, transparent); }
 
+/* ---------- Zones en un toucher (éditeur de séance) ---------- */
+
+.zone-picker {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+/* Fond teinté de la couleur de la zone ; la zone active, entourée et plus
+   marquée. Le texte reste en couleur d'étiquette (lisible sur le jaune). */
+.zone-chip {
+  min-height: 44px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--label);
+  background: color-mix(in srgb, var(--zone) 14%, var(--fill));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--zone) 35%, transparent);
+}
+.zone-chip.on {
+  background: color-mix(in srgb, var(--zone) 32%, transparent);
+  box-shadow: inset 0 0 0 2px var(--zone);
+}
+@media (prefers-contrast: more) {
+  .zone-chip { box-shadow: inset 0 0 0 1px var(--zone); }
+  .zone-chip.on { box-shadow: inset 0 0 0 3px var(--zone); }
+}
+
 /* ---------- Contrôle segmenté ---------- */
 
 .segmented {
