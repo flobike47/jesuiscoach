@@ -218,7 +218,9 @@ export function CalendarView({ fixed, account }: { fixed?: { id: string; title: 
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 15 }}>
                 <span>Charge de la semaine</span>
                 <span style={{ fontVariantNumeric: 'tabular-nums' }}>
-                  <b>{formatLoad(weekLoadData.done)}</b> <span style={{ color: 'var(--label-2)' }}>/ {formatLoad(weekLoadData.planned)} prévue</span>
+                  <b>{formatLoad(weekLoadData.done)}</b>
+                  {/* Charge prévue inconnue (séances sans structure) : pas de « / 0 ». */}
+                  {weekLoadData.planned > 0 && <span style={{ color: 'var(--label-2)' }}> / {formatLoad(weekLoadData.planned)} prévue</span>}
                 </span>
               </div>
               <div style={{ height: 8, borderRadius: 4, background: 'rgba(118, 118, 128, .24)', position: 'relative', overflow: 'hidden' }}>
@@ -233,7 +235,7 @@ export function CalendarView({ fixed, account }: { fixed?: { id: string; title: 
               </div>
               <div style={{ fontSize: 13, color: 'var(--label-2)' }}>
                 {missedCount > 0 && `${missedCount} séance${missedCount > 1 ? 's' : ''} manquée${missedCount > 1 ? 's' : ''} · `}
-                {upcomingCount} à venir · {formatHours(plannedDuration)} prévues
+                {upcomingCount} à venir{plannedDuration > 0 && ` · ${formatHours(plannedDuration)} prévues`}
               </div>
             </div>
           )}
@@ -291,7 +293,7 @@ export function CalendarView({ fixed, account }: { fixed?: { id: string; title: 
                       const activityId = e.id != null ? activityByEvent[String(e.id)] : undefined;
 
                       return (
-                        <div key={`p${String(e.id ?? i)}`} style={{ background: 'var(--cell)', borderRadius: 12, display: 'flex', alignItems: 'flex-start' }}>
+                        <div key={`p${String(e.id ?? i)}`} className="planned-card" style={{ background: 'var(--cell)', borderRadius: 12, display: 'flex', alignItems: 'flex-start' }}>
                           <button
                             type="button"
                             className="pressable"
@@ -309,20 +311,20 @@ export function CalendarView({ fixed, account }: { fixed?: { id: string; title: 
                               )}
                               {time && <span className="tabular-nums" style={{ fontSize: 12, color: 'var(--label-2)', flexShrink: 0 }}>{time}</span>}
                               {sport !== 'Ride' ? <EntryIcon choice={sport} size={15} /> : null}
-                              <span style={{ flex: 1, minWidth: 0, fontSize: 16 }}>{e.name ?? 'Séance'}</span>
+                              <span style={{ flex: 1, minWidth: 0, fontSize: 16, overflowWrap: 'anywhere' }}>{e.name ?? 'Séance'}</span>
                               {e.seriesId && <Repeat size={13} color="var(--label-2)" aria-label="Séance récurrente" style={{ flexShrink: 0 }} />}
                               {fixed && e.createdBy === 'coach' && <Lock size={12} color="var(--label-3)" aria-label="Prévue par ton coach" style={{ flexShrink: 0 }} />}
-                              {stats.seconds > 0 ? (
-                                <span style={{ fontSize: 13, color: 'var(--label-2)', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
-                                  {formatDuration(stats.seconds)} · {formatLoad(stats.load)}
-                                </span>
-                              ) : !isEndurance(sport) && e.durationSec ? (
-                                <span style={{ fontSize: 13, color: 'var(--label-2)', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
-                                  {formatMinutes(e.durationSec)}
-                                  {e.targetRpe ? ` · effort ${e.targetRpe}` : ''}
-                                </span>
-                              ) : null}
                             </span>
+                            {stats.seconds > 0 ? (
+                              <span className="tabular-nums" style={{ fontSize: 13, color: 'var(--label-2)' }}>
+                                {formatDuration(stats.seconds)} · charge {formatLoad(stats.load)}
+                              </span>
+                            ) : !isEndurance(sport) && e.durationSec ? (
+                              <span className="tabular-nums" style={{ fontSize: 13, color: 'var(--label-2)' }}>
+                                {formatMinutes(e.durationSec)}
+                                {e.targetRpe ? ` · effort ${e.targetRpe}` : ''}
+                              </span>
+                            ) : null}
                             {steps.length > 0 && isEndurance(sport) && <span style={{ display: 'block', width: '100%' }}><WorkoutProfile steps={steps} sport={sport} height={22} /></span>}
                           </button>
                           {missed && (
@@ -339,6 +341,7 @@ export function CalendarView({ fixed, account }: { fixed?: { id: string; title: 
                                   setEditingInitialDate(nextDay);
                                 }
                               }}
+                              className="planned-postpone"
                               style={{ background: 'none', border: 'none', color: 'var(--tint)', fontSize: 13, fontWeight: 600, cursor: 'pointer', padding: '0 12px', minHeight: 44 }}
                             >
                               Reporter
@@ -467,7 +470,8 @@ export function CalendarView({ fixed, account }: { fixed?: { id: string; title: 
                     )}
                   </div>
 
-                  {/* « + » sur chaque jour, même déjà rempli : plusieurs séances par jour (maquette Q). */}
+                  {/* « + » sur un jour déjà rempli : plusieurs séances par jour (maquette Q). Jour vide : « Ajouter » suffit. */}
+                  {hasEvents || status ? (
                   <button
                     type="button"
                     className="pressable"
@@ -480,6 +484,9 @@ export function CalendarView({ fixed, account }: { fixed?: { id: string; title: 
                   >
                     <Plus size={20} aria-hidden />
                   </button>
+                  ) : (
+                    <span className="week-day-spacer" aria-hidden />
+                  )}
                 </div>
               );
             })}

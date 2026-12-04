@@ -97,10 +97,11 @@ export function MonthCard({ athleteId, athleteName }: { athleteId: string; athle
         </span>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8, marginTop: 12 }}>
-        <button type="button" className="button tinted pressable" style={{ minHeight: 44 }} onClick={() => setResting(true)}>
+        {/* Maquette U : 15 px, sans marge latérale, pour tenir sur une ligne à 390 px. */}
+        <button type="button" className="button pressable" style={{ minHeight: 44, padding: '0 6px', borderRadius: 12, fontSize: 15, background: 'var(--fill)', color: 'var(--tint)' }} onClick={() => setResting(true)}>
           Prescrire du repos
         </button>
-        <Link to={`/calendrier?athlete=${enc}`} className="button filled pressable" style={{ minHeight: 44, display: 'grid', placeItems: 'center', textDecoration: 'none' }}>
+        <Link to={`/calendrier?athlete=${enc}`} className="button filled pressable" style={{ minHeight: 44, padding: '0 6px', borderRadius: 12, fontSize: 15, display: 'grid', placeItems: 'center', textDecoration: 'none' }}>
           Ajouter une séance
         </Link>
       </div>

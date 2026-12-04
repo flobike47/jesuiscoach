@@ -692,6 +692,13 @@ textarea.field {
   min-height: 96px;
   text-align: left;
 }
+/* Maquette J : trois cartes sur une ligne à 390 px, titres sur une ligne. */
+.create-card {
+  padding: 12px 10px;
+}
+.create-card b {
+  font-size: 15px;
+}
 .token {
   display: inline-flex;
   align-items: center;
@@ -1114,7 +1121,8 @@ html[data-nav='tab']::view-transition-old(root) { animation: 120ms ease-out both
   :root {
     --sidebar-w: 232px;
   }
-  main {
+  /* La zone de l'app seulement : une autre <main> (pages légales) a ses propres marges. */
+  .app-main {
     margin-left: var(--sidebar-w);
   }
   .tab-bar {
@@ -1190,6 +1198,19 @@ html[data-nav='tab']::view-transition-old(root) { animation: 120ms ease-out both
   }
   .week-days > .week-day {
     grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .week-days .week-day-spacer {
+    display: none;
+  }
+  /* Colonne étroite : « Reporter » passe sous la séance au lieu d'écraser son nom. */
+  .week-days .planned-card {
+    flex-direction: column;
+    align-items: stretch !important;
+  }
+  .week-days .planned-postpone {
+    align-self: flex-start;
+    min-height: 36px !important;
+    padding-top: 0 !important;
   }
   .week-days > .week-day > :first-child {
     flex-direction: row !important;
