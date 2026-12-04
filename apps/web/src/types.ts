@@ -68,6 +68,8 @@ export interface Activity {
   icu_weighted_avg_watts?: number | null;
   icu_intensity?: number | null;
   average_heartrate?: number | null;
+  /** Ressenti de l'athlète sur la sortie (1 = très mal … 5 = en pleine forme), listes du coach. */
+  feeling?: number | null;
 }
 
 export interface PlannedEvent {
@@ -247,6 +249,24 @@ export interface ActivityView {
   intervals: IntervalView[];
   powerZones: number[] | null;
   hrZones: number[] | null;
+  /** Ressenti de l'athlète sur la sortie ; null s'il n'en a pas donné. */
+  feedback?: ActivityFeedback | null;
+}
+
+/**
+ * Envoi du ressenti et de l'effort à Intervals.icu : none (rien à envoyer),
+ * sent, pending, reconnect (jeton sans droit d'écrire), unsupported (sortie
+ * Strava), failed (retenté au prochain enregistrement).
+ */
+export type FeedbackSync = 'none' | 'sent' | 'pending' | 'reconnect' | 'unsupported' | 'failed';
+
+export interface ActivityFeedback {
+  feeling: number | null;
+  rpe: number | null;
+  note: string | null;
+  sync: FeedbackSync;
+  /** 'intervals' : repris de la sortie Intervals.icu, pas encore saisi dans l'app. */
+  source: 'app' | 'intervals';
 }
 
 /* ---------- Planification (BFF : routes/planning.ts) ---------- */

@@ -1,6 +1,6 @@
 import { isoDay } from './lib/summary.js';
 import { intervalsTypeOf, sportOf } from './lib/sport.js';
-import type { CheckinRow } from './db/repo.js';
+import type { ActivityFeedbackInput, ActivityFeedbackRow, CheckinRow } from './db/repo.js';
 import { downsampleStreams } from './lib/dashboards.js';
 import type {
   ActivityStreams,
@@ -237,6 +237,28 @@ export class DemoSource {
     return (this.checkins.get(athleteId) ?? []).filter((c) => c.day >= from && c.day <= to);
   }
 
+  /** Ressentis par sortie, en mémoire : rien n'est envoyé à Intervals.icu en démo. */
+  private feedback = new Map<string, ActivityFeedbackRow>();
+
+  saveFeedback(athleteId: string, activityId: string, f: ActivityFeedbackInput): ActivityFeedbackRow {
+    const row: ActivityFeedbackRow = { ...f, activityId, sentFeeling: null, sentRpe: null, sentAt: null, syncError: null };
+    this.feedback.set(`${athleteId}:${activityId}`, row);
+    return row;
+  }
+
+  feedbackOf(athleteId: string, activityId: string): ActivityFeedbackRow | null {
+    return this.feedback.get(`${athleteId}:${activityId}`) ?? null;
+  }
+
+  feelingsOf(athleteId: string, activityIds: string[]): Map<string, number> {
+    const out = new Map<string, number>();
+    for (const id of activityIds) {
+      const feeling = this.feedback.get(`${athleteId}:${id}`)?.feeling;
+      if (feeling != null) out.set(id, feeling);
+    }
+    return out;
+  }
+
   constructor(now = new Date()) {
     this.athletes = NAMES.map((_, k) => simulate(k, now));
   }
@@ -334,6 +356,9 @@ export class DemoSource {
   }
 
   /* ---------- Écritures de la fiche profil (en mémoire) ---------- */
+
+  /** Démo : rien n'est écrit (la source fictive est recalculée à chaque lecture). */
+  async updateActivity(): Promise<void> {}
 
   async updateSportSettings(id: string, sport: 'Ride' | 'Run' | 'Swim', patch: { ftp?: number; lthr?: number; max_hr?: number; threshold_pace?: number }): Promise<void> {
     const info = this.get(id).info;

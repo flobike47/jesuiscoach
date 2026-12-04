@@ -1,7 +1,7 @@
 import type { AxiosInstance } from 'axios';
 import { createProviderClient } from './http.js';
 import { intervalsTypeOf } from '../lib/sport.js';
-import type { CalendarEventPatch, IntervalsActivity, IntervalsActivityDetail, IntervalsAthlete, IntervalsEvent, IntervalsFolder, IntervalsPowerCurves, IntervalsStream, IntervalsWellness, NewCalendarEvent, NewWorkoutEvent } from '../types.js';
+import type { ActivityPatch, CalendarEventPatch, IntervalsActivity, IntervalsActivityDetail, IntervalsAthlete, IntervalsEvent, IntervalsFolder, IntervalsPowerCurves, IntervalsStream, IntervalsWellness, NewCalendarEvent, NewWorkoutEvent } from '../types.js';
 
 /**
  * Client Intervals.icu (https://intervals.icu/api/v1).
@@ -98,6 +98,14 @@ export class IntervalsClient {
   /** Détail d'une sortie avec ses intervalles. */
   async activity(activityId: string): Promise<IntervalsActivityDetail> {
     return (await this.http.get(`/activity/${encodeURIComponent(activityId)}`, { params: { intervals: true } })).data;
+  }
+
+  /**
+   * Ressenti et effort d'une sortie (scope ACTIVITY:WRITE). Seuls ces deux
+   * champs sont envoyés : nom et description ne sont jamais touchés.
+   */
+  async updateActivity(activityId: string, patch: ActivityPatch): Promise<void> {
+    await this.http.put(`/activity/${encodeURIComponent(activityId)}`, { feel: patch.feel, icu_rpe: patch.icu_rpe });
   }
 
   /** Streams affichés d'une sortie (un point par seconde) ; les types absents sont omis. */

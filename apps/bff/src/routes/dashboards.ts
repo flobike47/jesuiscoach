@@ -1,11 +1,12 @@
 import type { FastifyInstance } from 'fastify';
 import { requireUser } from '../auth.js';
 import { storeOf, streamsOf } from '../activityStore.js';
+import { readActivityFeedback } from '../activityFeedback.js';
 import { activityView, downsampleStreams, mondayOf, powerView, zonesView, ZONE_NAMES, type ZoneRange } from '../lib/dashboards.js';
 import { HR_ZONE_UPPER, POWER_ZONE_UPPER, powerFromBests } from '../lib/metrics.js';
 import { ftpOf, isoDay } from '../lib/summary.js';
 import { assertCanView, sourceFor } from '../sources.js';
-import { ATHLETE_ID_RE, BadRequest, NotFound, clampInt } from '../validation.js';
+import { ACTIVITY_ID_RE, ATHLETE_ID_RE, BadRequest, NotFound, clampInt } from '../validation.js';
 
 /**
  * Tableaux de bord avancés d'un athlète (lui-même ou son coach) :
@@ -16,7 +17,6 @@ import { ATHLETE_ID_RE, BadRequest, NotFound, clampInt } from '../validation.js'
  */
 
 /** Identifiants de sortie : `i123…` pour Intervals.icu, numériques pour les anciennes, `demo-…` en démo. */
-const ACTIVITY_ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
 const DAY = 24 * 60 * 60 * 1000;
 
 function athleteParam(id: string): string {
@@ -109,7 +109,8 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
     const row = store ? await store.backend.get(activityId) : null;
     const series = store && row ? await store.backend.loadStreams(activityId) : null;
     const streams = series ? downsampleStreams(streamsOf(series)) : await src.streams(id, activityId);
-    const view = activityView(detail, streams);
+    // Ressenti de l'athlète sur la sortie : en base, sans appel à Intervals.icu.
+    const view = { ...activityView(detail, streams), feedback: await readActivityFeedback(id, detail) };
     if (!row) return { ...view, source: 'intervals' };
     // Chiffres clés et zones de l'app quand ils sont calculés ; le reste (intervalles, dérive) vient d'Intervals.icu.
     return {

@@ -92,8 +92,18 @@ export interface IntervalsActivity {
   start_date?: string | null;
   /** Import dans Intervals.icu (UTC). */
   created?: string | null;
-  /** Origine : 'STRAVA' = coquille vide non détaillée par l'API. */
+  /** Origine : 'STRAVA' = coquille vide non détaillée par l'API (et non modifiable). */
   source?: string | null;
+  /** Ressenti saisi sur la sortie, échelle Intervals.icu (voir `activityFeedback.ts`). */
+  feel?: number | null;
+  /** Effort perçu saisi sur la sortie (1 → 10). */
+  icu_rpe?: number | null;
+}
+
+/** Champs d'une sortie que l'app modifie dans Intervals.icu (scope ACTIVITY:WRITE). */
+export interface ActivityPatch {
+  feel: number | null;
+  icu_rpe: number | null;
 }
 
 export interface IntervalsEvent {

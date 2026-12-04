@@ -8,7 +8,8 @@ import { isoDay, summarize } from '../lib/summary.js';
 import { readCalendar } from '../calendarService.js';
 import { enforceQuota } from '../ratelimit.js';
 import { listCheckins, saveCheckin, sourceFor } from '../sources.js';
-import { BadRequest } from '../validation.js';
+import { ACTIVITY_ID_RE, BadRequest } from '../validation.js';
+import { saveActivityFeedback } from '../activityFeedback.js';
 
 /**
  * Parcours de l'athlète connecté (« Aujourd'hui ») : ses propres données
@@ -30,6 +31,15 @@ interface CheckinBody {
   rpe?: number | null;
   note?: string | null;
 }
+
+interface FeedbackBody {
+  feeling?: number | null;
+  rpe?: number | null;
+  note?: string | null;
+}
+
+/** Note facultative : espaces retirés, 500 caractères au plus, vide = pas de note. */
+const noteOf = (note: unknown): string | null => (note == null ? null : String(note).trim().slice(0, 500) || null);
 
 export async function registerAthleteRoutes(app: FastifyInstance) {
   /**
@@ -126,9 +136,27 @@ export async function registerAthleteRoutes(app: FastifyInstance) {
     if (!Number.isInteger(feeling) || (feeling as number) < 1 || (feeling as number) > 5) throw new BadRequest('feeling entre 1 et 5');
     const rpe = body.rpe ?? null;
     if (rpe !== null && (!Number.isInteger(rpe) || rpe < 1 || rpe > 10)) throw new BadRequest('rpe entre 1 et 10');
-    const note = body.note == null ? null : String(body.note).trim().slice(0, 500) || null;
+    const note = noteOf(body.note);
     const checkin = { day, feeling: feeling as number, rpe, note };
     await saveCheckin(me, checkin);
     return { checkin };
+  });
+
+  /**
+   * Ressenti sur une de SES sorties (détail d'une sortie réalisée). Ressenti et
+   * effort partent aussi sur la sortie Intervals.icu ; la note reste dans l'app.
+   */
+  app.put<{ Params: { activityId: string }; Body: FeedbackBody }>('/me/activities/:activityId/feedback', async (req) => {
+    const me = requireUser(req);
+    const { activityId } = req.params;
+    if (!ACTIVITY_ID_RE.test(activityId)) throw new BadRequest('id de sortie invalide');
+    const body = req.body ?? {};
+    const feeling = body.feeling ?? null;
+    if (feeling !== null && (!Number.isInteger(feeling) || feeling < 1 || feeling > 5)) throw new BadRequest('feeling entre 1 et 5');
+    const rpe = body.rpe ?? null;
+    if (rpe !== null && (!Number.isInteger(rpe) || rpe < 1 || rpe > 10)) throw new BadRequest('rpe entre 1 et 10');
+    const note = noteOf(body.note);
+    if (feeling === null && rpe === null && note === null) throw new BadRequest('Ressenti, effort ou note : au moins un des trois');
+    return { feedback: await saveActivityFeedback(me, activityId, { feeling, rpe, note }, req.log) };
   });
 }
