@@ -4,6 +4,7 @@ import dayjs from 'dayjs';
 import { Avatar, Page, Placeholder, Segmented, SkeletonList } from '@/components/ios';
 import { useFeed } from '@/hooks/useCoach';
 import { formatDuration, formatKm, relativeDay, formatLoad } from '@/lib/format';
+import { keyFigure } from '@/lib/activityMetrics';
 import type { FeedItem } from '@/types';
 
 type Filter = 'all' | 'planned' | 'unplanned';
@@ -74,7 +75,7 @@ function FeedCard({ item }: { item: FeedItem }) {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', marginTop: 12 }} className="tabular-nums">
         <Stat label="Durée" value={formatDuration(a.moving_time)} />
         <Stat label="Distance" value={formatKm(a.distance)} />
-        <Stat label="P. pondérée" value={a.icu_weighted_avg_watts ? `${a.icu_weighted_avg_watts} W` : '–'} />
+        <Stat {...keyFigure(a)} />
         <Stat label="Charge" value={formatLoad(a.icu_training_load)} />
       </div>
     </Link>

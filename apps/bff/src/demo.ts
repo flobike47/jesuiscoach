@@ -1,5 +1,5 @@
 import { isoDay } from './lib/summary.js';
-import { intervalsTypeOf } from './lib/sport.js';
+import { intervalsTypeOf, sportOf } from './lib/sport.js';
 import type { CheckinRow } from './db/repo.js';
 import { downsampleStreams } from './lib/dashboards.js';
 import type {
@@ -421,16 +421,34 @@ export class DemoSource {
       zone: target >= 1.1 ? 5 : target >= 0.95 ? 4 : 3,
       intensity: Math.round(target * 100),
     }));
+    // Hors vélo (course, natation, renfo), pas de capteur de puissance en démo : cardio seulement.
+    const ride = sportOf(activity.type) === 'Ride';
     const streams: IntervalsStream[] = [
       { type: 'time', data: Array.from({ length: n }, (_, i) => i * STEP) },
-      { type: 'watts', data: watts },
+      ...(ride ? [{ type: 'watts', data: watts }] : []),
       { type: 'heartrate', data: heartrate },
     ];
-    return { a, activity, intervals, streams, r };
+    if (!ride) {
+      const speed = activity.distance && activity.moving_time ? activity.distance / activity.moving_time : null;
+      for (const iv of intervals) Object.assign(iv, { average_watts: null, weighted_average_watts: null, average_cadence: null, average_speed: speed ? speed * (iv.intensity ?? 100) / 90 : null });
+    }
+    return { a, activity, intervals, streams, r, ride };
   }
 
   async activity(id: string, activityId: string): Promise<IntervalsActivityDetail> {
-    const { activity, intervals, r } = this.demoRide(id, activityId);
+    const { activity, intervals, r, ride } = this.demoRide(id, activityId);
+    if (!ride) {
+      const { icu_weighted_avg_watts: _w, icu_zone_times: _z, ...rest } = activity;
+      return {
+        ...rest,
+        icu_athlete_id: id,
+        icu_intensity: null,
+        average_speed: activity.distance && activity.moving_time ? activity.distance / activity.moving_time : null,
+        average_cadence: sportOf(activity.type) === 'Run' ? 84 : null,
+        total_elevation_gain: sportOf(activity.type) === 'Run' ? Math.round(20 + r() * 150) : 0,
+        icu_intervals: intervals,
+      };
+    }
     return {
       ...activity,
       icu_athlete_id: id,
@@ -443,9 +461,9 @@ export class DemoSource {
 
   /** Streams complets (un point toutes les 5 s en démo, avec cadence). */
   async rawStreams(id: string, activityId: string): Promise<IntervalsStream[]> {
-    const { streams } = this.demoRide(id, activityId);
+    const { streams, ride } = this.demoRide(id, activityId);
     const n = streams[0]?.data?.length ?? 0;
-    return [...streams, { type: 'cadence', data: Array.from({ length: n }, (_, i) => 85 + (i % 7)) }];
+    return ride ? [...streams, { type: 'cadence', data: Array.from({ length: n }, (_, i) => 85 + (i % 7)) }] : streams;
   }
 
   async streams(id: string, activityId: string): Promise<ActivityStreams> {

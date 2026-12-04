@@ -84,6 +84,8 @@ export interface IntervalsActivity {
   icu_athlete_id?: string | null;
   icu_ftp?: number | null;
   average_cadence?: number | null;
+  /** Vitesse moyenne en m/s (allure en course et natation). */
+  average_speed?: number | null;
   /** Dérive cardiaque (Pw:Hr), en %. */
   decoupling?: number | null;
   /** Départ en UTC (ISO avec Z). */
@@ -178,6 +180,9 @@ export interface IntervalsInterval {
   weighted_average_watts?: number | null;
   average_heartrate?: number | null;
   average_cadence?: number | null;
+  /** Vitesse moyenne (m/s) et distance (m) de l'intervalle. */
+  average_speed?: number | null;
+  distance?: number | null;
   zone?: number | null;
   /** En % de la FTP. */
   intensity?: number | null;

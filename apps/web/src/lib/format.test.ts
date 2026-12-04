@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import dayjs from 'dayjs';
 import 'dayjs/locale/fr';
-import { formatDuration, formatKm, relativeDay, signed, formatLoad, formatIntensity, dayShort } from './format';
+import { formatDuration, formatKm, formatPace, relativeDay, signed, formatLoad, formatIntensity, dayShort } from './format';
 
 dayjs.locale('fr');
 
@@ -54,5 +54,17 @@ describe('format', () => {
     expect(dayShort('2026-11-27')).toBe('ve');
     expect(dayShort('2026-11-28')).toBe('sa');
     expect(dayShort('2026-11-29')).toBe('di');
+  });
+});
+
+describe('formatPace', () => {
+  it('donne l’allure au km (course) et aux 100 m (natation)', () => {
+    expect(formatPace(1000 / 292, 'km')).toBe('4:52 /km');
+    expect(formatPace(100 / 105, '100m')).toBe('1:45 /100 m');
+  });
+  it('vitesse inconnue, nulle ou trop lente : « – »', () => {
+    expect(formatPace(null, 'km')).toBe('–');
+    expect(formatPace(0, 'km')).toBe('–');
+    expect(formatPace(0.2, 'km')).toBe('–');
   });
 });

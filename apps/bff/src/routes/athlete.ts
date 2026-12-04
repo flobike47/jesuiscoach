@@ -92,13 +92,16 @@ export async function registerAthleteRoutes(app: FastifyInstance) {
     const restEvent = events.find((e) => e.kind === 'rest' && e.start_date_local.startsWith(today));
     const meetings = events.filter((e) => e.kind === 'meeting' && e.start_date_local.startsWith(today));
 
-    // FTP depuis les réglages de sport (Ride par défaut)
-    const ftp = info.sportSettings?.find((s) => s.types?.includes('Ride'))?.ftp ?? null;
+    // FTP depuis les réglages de sport : celle du vélo (`ftp`, historique) et celle de
+    // la course (capteur de puissance), pour afficher chaque séance avec la sienne.
+    const ftpOfSport = (sport: string) => info.sportSettings?.find((s) => s.types?.includes(sport))?.ftp ?? null;
+    const ftp = ftpOfSport('Ride');
 
     return {
       today,
       name: me.name,
       ftp,
+      ftpBySport: { Ride: ftp, Run: ftpOfSport('Run') },
       workouts: todayWorkouts,
       activitiesToday: todayActivities,
       doneEventIds,

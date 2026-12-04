@@ -1,4 +1,5 @@
 import { ftpOf, isoDay } from './summary.js';
+import { sportOf, type Sport } from './sport.js';
 import type {
   ActivityStreams,
   IntervalsActivity,
@@ -267,6 +268,8 @@ export interface IntervalView {
   weightedWatts: number | null;
   heartrate: number | null;
   cadence: number | null;
+  /** Vitesse moyenne en m/s (affichée en allure pour la course et la natation). */
+  speed: number | null;
   zone: number | null;
 }
 
@@ -276,6 +279,8 @@ export interface ActivityView {
     name: string;
     date: string;
     type: string | null;
+    /** Vélo, course, natation ; null pour les autres activités (renfo…). L'affichage en dépend. */
+    sport: Sport | null;
     movingTime: number | null;
     distance: number | null;
     elevation: number | null;
@@ -285,6 +290,9 @@ export interface ActivityView {
     /** Intensité en fraction (0,90), comme ailleurs dans l'app. */
     intensity: number | null;
     heartrate: number | null;
+    /** Vitesse moyenne en m/s. */
+    averageSpeed: number | null;
+    cadence: number | null;
     decoupling: number | null;
     ftp: number | null;
   };
@@ -292,6 +300,12 @@ export interface ActivityView {
   intervals: IntervalView[];
   powerZones: number[] | null;
   hrZones: number[] | null;
+}
+
+/** Vitesse moyenne (m/s, 3 décimales) : celle d'Intervals.icu, sinon distance / temps ; null si inconnue. */
+export function speedOf(speed: number | null | undefined, distance: number | null | undefined, seconds: number | null | undefined): number | null {
+  const v = speed != null && speed > 0 ? speed : distance && seconds ? distance / seconds : null;
+  return v != null && Number.isFinite(v) && v > 0 ? Math.round(v * 1000) / 1000 : null;
 }
 
 export function activityView(detail: IntervalsActivityDetail, streams: ActivityStreams): ActivityView {
@@ -304,6 +318,7 @@ export function activityView(detail: IntervalsActivityDetail, streams: ActivityS
       name: detail.name ?? 'Sortie',
       date: detail.start_date_local,
       type: detail.type ?? null,
+      sport: sportOf(detail.type),
       movingTime: detail.moving_time ?? null,
       distance: detail.distance ?? null,
       elevation: r(detail.total_elevation_gain),
@@ -312,6 +327,8 @@ export function activityView(detail: IntervalsActivityDetail, streams: ActivityS
       averageWatts: r(detail.icu_average_watts),
       intensity: detail.icu_intensity == null ? null : Math.round(detail.icu_intensity) / 100,
       heartrate: r(detail.average_heartrate),
+      averageSpeed: speedOf(detail.average_speed, detail.distance, detail.moving_time),
+      cadence: r(detail.average_cadence),
       decoupling: detail.decoupling == null ? null : Math.round(detail.decoupling * 10) / 10,
       ftp: detail.icu_ftp ?? null,
     },
@@ -325,6 +342,7 @@ export function activityView(detail: IntervalsActivityDetail, streams: ActivityS
       weightedWatts: r(iv.weighted_average_watts),
       heartrate: r(iv.average_heartrate),
       cadence: r(iv.average_cadence),
+      speed: speedOf(iv.average_speed, iv.distance, iv.moving_time ?? iv.elapsed_time),
       zone: iv.zone ?? null,
     })),
     powerZones: zoneSeconds(detail.icu_zone_times, 7),
