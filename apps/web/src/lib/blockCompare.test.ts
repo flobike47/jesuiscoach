@@ -14,6 +14,12 @@ describe('compareBlocks', () => {
     expect(r?.summary).toBe('2 blocs sur 3 dans la cible (202–214 W) ; parti trop fort sur 1.');
   });
 
+  it('tours d’une séance : seules les répétitions d’effort sont comparées, pas les récups de même durée', () => {
+    const blocks = parseWorkout('3x\n- 1m 100%\n- 1m 50%');
+    const laps = [0, 1, 2, 3, 4, 5].map((k) => ({ ...iv(k * 60, 60, k % 2 ? 110 : 250), kind: k % 2 ? ('recovery' as const) : ('work' as const) }));
+    expect(compareBlocks(blocks, 250, laps)?.blocks.map((b) => b.actual)).toEqual([250, 250, 250]);
+  });
+
   it('tous dans la cible', () => {
     const r = compareBlocks(sst, 230, [iv(900, 720, 205), iv(1860, 720, 210), iv(2820, 720, 208)]);
     expect(r?.summary).toBe('Les 3 blocs sont dans la cible (202–214 W).');

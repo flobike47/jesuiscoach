@@ -89,3 +89,6 @@ export function intervalFigures(
     sport === 'Ride' ? (iv.watts != null ? `${iv.watts} W` : null) : sport === 'Run' || sport === 'Swim' ? (iv.speed ? formatPace(iv.speed, sport === 'Run' ? 'km' : '100m') : null) : null;
   return [effort, iv.heartrate != null ? `${iv.heartrate} bpm` : null, iv.zone != null ? `Z${iv.zone}` : null].filter(Boolean).join(' · ');
 }
+
+/** Tour d'effort (les efforts d'Intervals.icu n'ont pas de `kind`) : surligné sur les courbes, comparé au prévu. */
+export const isWork = (iv: { kind?: string }) => iv.kind == null || iv.kind === 'work';

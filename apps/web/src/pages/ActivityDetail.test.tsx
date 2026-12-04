@@ -57,6 +57,32 @@ describe('ActivityDetail', () => {
     expect(screen.queryByText(/\d+ W\b/)).not.toBeInTheDocument();
   });
 
+  it('séries lues dans les tours : série répétée, efforts numérotés, récups', () => {
+    const lap = (kind: 'warmup' | 'work' | 'recovery' | 'cooldown', label: string, start: number, duration: number, watts: number, rep: number | null = null, set: string | null = null) => ({
+      label, kind, rep, set, start, end: start + duration, duration, watts, weightedWatts: null, heartrate: null, cadence: 88, speed: 9, zone: null,
+    });
+    view.current = {
+      ...run,
+      activity: { ...run.activity, type: 'VirtualRide', sport: 'Ride' },
+      intervalsSource: 'laps',
+      intervals: [
+        lap('warmup', 'Échauffement', 0, 240, 123),
+        lap('work', 'Effort', 240, 60, 235, 1, '2 × (1:00 / 1:00)'),
+        lap('recovery', 'Récupération', 300, 60, 140),
+        lap('work', 'Effort', 360, 60, 279, 2),
+        lap('cooldown', 'Retour au calme', 420, 120, 125),
+      ],
+    };
+    renderDetail();
+    expect(screen.getByText('Séries')).toBeInTheDocument();
+    expect(screen.getByText('2 × (1:00 / 1:00)')).toBeInTheDocument();
+    expect(screen.getByText('Effort 1 · 1:00')).toBeInTheDocument();
+    expect(screen.getByText('Effort 2 · 1:00')).toBeInTheDocument();
+    expect(screen.getByText('Récupération · 1:00')).toBeInTheDocument();
+    expect(screen.getByText('Échauffement · 4:00')).toBeInTheDocument();
+    expect(screen.getByText('279 W')).toBeInTheDocument();
+  });
+
   it('vélo : puissance pondérée en watts', () => {
     view.current = { ...run, activity: { ...run.activity, type: 'Ride', sport: 'Ride' } };
     renderDetail();

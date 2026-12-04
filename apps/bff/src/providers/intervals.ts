@@ -25,6 +25,9 @@ export function authHeader(auth: IntervalsAuth): string {
     : `Basic ${Buffer.from(`API_KEY:${auth.apiKey}`).toString('base64')}`;
 }
 
+/** Taille maximale d'un fichier d'origine (une longue sortie avec GPS fait quelques Mo). */
+const ORIGINAL_FILE_MAX_BYTES = 30 * 1024 * 1024;
+
 export class IntervalsClient {
   private http: AxiosInstance;
 
@@ -109,6 +112,19 @@ export class IntervalsClient {
     if (patch.feel !== undefined) body.feel = patch.feel;
     if (patch.icu_rpe !== undefined) body.icu_rpe = patch.icu_rpe;
     await this.http.put(`/activity/${encodeURIComponent(activityId)}`, body);
+  }
+
+  /**
+   * Fichier d'origine de la sortie (.fit, parfois gzip ; TCX ou GPX selon
+   * l'appareil), pour en lire les tours. Non pris en charge pour Strava.
+   * Jamais mis en cache ni journalisé : il contient les positions GPS.
+   */
+  async originalFile(activityId: string): Promise<Uint8Array> {
+    const res = await this.http.get<ArrayBuffer>(`/activity/${encodeURIComponent(activityId)}/file`, {
+      responseType: 'arraybuffer',
+      maxContentLength: ORIGINAL_FILE_MAX_BYTES,
+    });
+    return new Uint8Array(res.data);
   }
 
   /** Streams affichés d'une sortie (un point par seconde) ; les types absents sont omis. */

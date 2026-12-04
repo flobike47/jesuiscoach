@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { requireUser } from '../auth.js';
 import { storeOf, streamsOf } from '../activityStore.js';
 import { readActivityFeedback } from '../activityFeedback.js';
+import { lapsOf } from '../activityLaps.js';
 import { activityView, downsampleStreams, mondayOf, powerView, zonesView, ZONE_NAMES, type ZoneRange } from '../lib/dashboards.js';
 import { HR_ZONE_UPPER, POWER_ZONE_UPPER, powerFromBests } from '../lib/metrics.js';
 import { ftpOf, isoDay } from '../lib/summary.js';
@@ -110,7 +111,9 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
     const series = store && row ? await store.backend.loadStreams(activityId) : null;
     const streams = series ? downsampleStreams(streamsOf(series)) : await src.streams(id, activityId);
     // Ressenti de l'athlète sur la sortie : en base, sans appel à Intervals.icu.
-    const view = { ...activityView(detail, streams), feedback: await readActivityFeedback(id, detail) };
+    // Séries : tours du fichier d'origine (lu une fois, puis gardé avec la sortie), sinon intervalles d'Intervals.icu.
+    const laps = store && row ? await lapsOf(store.backend, activityId, detail, () => src.originalFile(id, activityId), req.log) : null;
+    const view = { ...activityView(detail, streams, laps), feedback: await readActivityFeedback(id, detail) };
     if (!row) return { ...view, source: 'intervals' };
     // Chiffres clés et zones de l'app quand ils sont calculés ; le reste (intervalles, dérive) vient d'Intervals.icu.
     return {

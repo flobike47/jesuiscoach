@@ -1,4 +1,5 @@
 import type { Step } from './workout';
+import { isWork } from './activityMetrics';
 import type { IntervalView } from '@/types';
 
 export interface BlockResult {
@@ -25,7 +26,8 @@ const DURATION_SLACK = 0.4;
 export function compareBlocks(steps: Step[], ftp: number | null, intervals: IntervalView[]): { blocks: BlockResult[]; summary: string } | null {
   if (!ftp) return null;
   const work = steps.filter((s) => s.target === 'power' && s.seconds > 0 && Math.max(s.from, s.to) >= WORK);
-  const efforts = intervals.filter((iv) => iv.watts != null).sort((a, b) => a.start - b.start);
+  // Efforts seulement : une récup de 60 s ne doit pas être appariée à un bloc de 60 s.
+  const efforts = intervals.filter((iv) => iv.watts != null && isWork(iv)).sort((a, b) => a.start - b.start);
   if (work.length === 0 || efforts.length === 0) return null;
 
   const blocks: BlockResult[] = [];

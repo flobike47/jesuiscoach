@@ -34,6 +34,7 @@ vi.mock('../src/sources.js', async (orig) => ({
     updateAthleteProfile: async () => undefined,
     updateWellness: async () => undefined,
     updateActivity: async () => undefined,
+    originalFile: async () => new Uint8Array(),
   }),
 }));
 
