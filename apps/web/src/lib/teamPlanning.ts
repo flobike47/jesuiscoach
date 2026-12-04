@@ -1,5 +1,7 @@
 import type { Group, TeamCalendarAthlete, TeamCalendarDay } from '@/types';
 import { parseWorkout, zoneColor } from '@/lib/workout';
+import { workoutKind, type WorkoutKind } from '@/lib/workoutKind';
+import { SESSION_SPORT_LABELS, sessionSportOf } from '@/lib/sessionType';
 
 /** `rest` : repos prescrit par le coach ; `off` : repos habituel ou indisponibilité (profil). */
 export type CellKind = 'free' | 'off' | 'rest' | 'workout' | 'extra';
@@ -44,9 +46,25 @@ export function dominantColor(description: string | null | undefined): string {
   return best;
 }
 
-/** Texte lisible sur une couleur de zone : sombre sur jaune / vert / orange, blanc sinon. */
+/**
+ * Couleur d'une séance dans le planning sur ordinateur (maquette X) : la zone
+ * de son bloc le plus intense, celui qui donne son type (« VO2 » est donc
+ * rouge ou orange, même si l'échauffement dure plus longtemps). Séance libre :
+ * la couleur de son sport.
+ */
+export function sessionColor(w: { description: string | null; sport: string | null }): string {
+  const sport = sessionSportOf(w.sport);
+  if (sport === 'Strength') return 'var(--purple)';
+  if (sport === 'Mobility') return 'var(--teal)';
+  const steps = parseWorkout(w.description ?? '');
+  if (steps.length === 0) return 'var(--fill-2)';
+  const peak = steps.reduce((a, s) => (Math.max(s.from, s.to) > Math.max(a.from, a.to) ? s : a));
+  return zoneColor(Math.max(peak.from, peak.to), peak.target);
+}
+
+/** Texte lisible sur une couleur de zone : sombre sur jaune / vert / orange / turquoise, blanc sinon. */
 export function textOn(color: string): string {
-  return ['var(--yellow)', 'var(--green)', 'var(--orange)', 'var(--fill-2)', 'var(--label-3)'].includes(color) ? 'rgba(0, 0, 0, 0.85)' : '#fff';
+  return ['var(--yellow)', 'var(--green)', 'var(--orange)', 'var(--teal)', 'var(--fill-2)', 'var(--label-3)'].includes(color) ? 'rgba(0, 0, 0, 0.85)' : '#fff';
 }
 
 /** Filtre les athlètes par groupe (null = tous). */
@@ -117,4 +135,45 @@ export function weekCounts(athletes: TeamCalendarAthlete[]): { planned: number; 
   }
 
   return { planned, free };
+}
+
+/** Type de séance abrégé pour les pastilles du planning (maquette X). */
+const KIND_SHORT: Record<WorkoutKind, string> = {
+  récup: 'Récup',
+  endurance: 'Endu',
+  tempo: 'Tempo',
+  'sweet spot': 'SST',
+  seuil: 'Seuil',
+  vo2: 'VO2',
+  sprint: 'Sprint',
+};
+
+/** Morceaux d'une pastille : fait ou non, type (sport d'une séance libre), durée (null si inconnue). */
+export function pillParts(w: { description: string | null; sport: string | null; seconds: number | null; durationSec?: number | null; done: boolean }): {
+  done: boolean;
+  kind: string | null;
+  duration: string | null;
+} {
+  const seconds = w.seconds ?? w.durationSec;
+  const sport = sessionSportOf(w.sport);
+  const kind =
+    sport === 'Strength' || sport === 'Mobility' || sport === 'Other'
+      ? SESSION_SPORT_LABELS[sport]
+      : parseWorkout(w.description ?? '').length > 0
+        ? KIND_SHORT[workoutKind(w.description ?? '')]
+        : null;
+  return { done: w.done, kind, duration: seconds ? shortDuration(seconds) : null };
+}
+
+/**
+ * Texte d'une pastille du planning : « ✓ Seuil 1h11 ». `withKind` (vue d'une
+ * semaine, cases larges) ajoute le type ; sinon la durée seule tient dans la case.
+ * Séance libre (renfo, mobilité) : son sport ; sans paliers lisibles : la durée.
+ */
+export function pillLabel(w: Parameters<typeof pillParts>[0], withKind: boolean): string {
+  const p = pillParts(w);
+  const kind = withKind ? p.kind : null;
+  // Sans durée connue, « · » ne sert que s'il n'y a rien d'autre à montrer.
+  const text = [kind, kind && !p.duration ? null : (p.duration ?? '·')].filter(Boolean).join(' ');
+  return `${p.done ? '✓ ' : ''}${text}`;
 }

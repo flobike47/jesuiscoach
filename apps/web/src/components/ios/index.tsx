@@ -327,14 +327,14 @@ export function Sheet({ open, onClose, title, action, inline, leading, footer, c
   if (inline) {
     return (
       <section className="sheet-inline" aria-label={title}>
+        {/* Maquette Y : titre à gauche, actions à droite ; Échap ou × pour fermer. */}
         <div className="sheet-header">
-          {leading ?? (
-            <button type="button" onClick={onClose} style={{ color: 'var(--tint)', justifySelf: 'start', minHeight: 44 }}>
-              Fermer
-            </button>
-          )}
-          <span className="headline">{title}</span>
-          <div>{action}</div>
+          {leading}
+          <h2 className="sheet-inline-title">{title}</h2>
+          {action && <div className="sheet-inline-actions">{action}</div>}
+          <button type="button" className="sheet-inline-close pressable" onClick={onClose} aria-label="Fermer">
+            <X size={18} aria-hidden />
+          </button>
         </div>
         <div className="sheet-body">{children}</div>
         {footer && <div className="sheet-footer">{footer}</div>}

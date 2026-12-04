@@ -5,7 +5,7 @@ import { DateRow, Segmented, Sheet } from '@/components/ios';
 import { AthletePicker } from '@/components/workout/AthletePicker';
 import { SmartAssign } from '@/components/workout/SmartAssign';
 import { StructureEditor, WorkoutSummary } from '@/components/workout/StructureEditor';
-import { useDeleteSavedWorkout, useMarkUsed, useSaveWorkout, useTeam } from '@/hooks/useCoach';
+import { useDeleteSavedWorkout, useMarkUsed, useSavedWorkouts, useSaveWorkout, useTeam } from '@/hooks/useCoach';
 import { useDebounced, useSendWorkout, useWorkoutCheck } from '@/hooks/useCare';
 import { formatShortDay } from '@/lib/availability';
 import { parseQuick, variantOf, type Variant } from '@/lib/quickWorkout';
@@ -53,6 +53,8 @@ export function WorkoutComposer({
   const save = useSaveWorkout();
   const remove = useDeleteSavedWorkout();
   const markUsed = useMarkUsed();
+  /** Séance déjà enregistrée : combien de fois envoyée, et quand la dernière fois. */
+  const usage = useSavedWorkouts().data?.workouts.find((w) => w.id === draft.savedId);
 
   const [step, setStep] = useState<Step>(draft.assign ? 'assign' : 'workout');
   const savedId = draft.savedId;
@@ -328,23 +330,33 @@ export function WorkoutComposer({
     );
   }
 
+  const saving = save.isPending ? 'Enregistrement…' : 'Enregistrer';
   return (
     <Sheet
       open
       inline={inline}
       onClose={onClose}
-      title="Nouvelle séance"
+      // Dans la page (maquette Y) : le nom en titre, Enregistrer et Attribuer… en haut.
+      title={inline ? name.trim() || 'Nouvelle séance' : 'Nouvelle séance'}
       action={
-        <button
-          type="button"
-          onClick={onSave}
-          disabled={save.isPending}
-          style={{ color: 'var(--tint)', fontWeight: 600, minHeight: 44 }}
-        >
-          {save.isPending ? 'Enregistrement…' : 'Enregistrer'}
-        </button>
+        inline ? (
+          <>
+            <button type="button" className="button tinted compact pressable" onClick={onSave} disabled={save.isPending}>
+              {saving}
+            </button>
+            <button type="button" className="button filled compact pressable" onClick={() => setStep('assign')}>
+              Attribuer…
+            </button>
+          </>
+        ) : (
+          <button type="button" onClick={onSave} disabled={save.isPending} style={{ color: 'var(--tint)', fontWeight: 600, minHeight: 44 }}>
+            {saving}
+          </button>
+        )
       }
     >
+      <div className="composer-cols">
+      <div className="composer-main">
       <div className="group" style={{ padding: '10px 16px' }}>
         <label htmlFor="quick" className="footnote secondary" style={{ display: 'block' }}>
           Décris-la en une ligne
@@ -403,8 +415,13 @@ export function WorkoutComposer({
         <WorkoutSummary description={description} sport={sport} />
       </div>
 
+      <h3 className="section-header">Structure</h3>
+      <StructureEditor key={`${sport}-${rev}`} description={description} sport={sport} onChange={onStructure} />
+      </div>
+
+      <aside className="composer-aside">
       <h3 className="section-header">Variantes</h3>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }} role="radiogroup" aria-label="Variante">
+      <div className="variant-grid" role="radiogroup" aria-label="Variante">
         {variants.map((v) => {
           const text = v.value === 'standard' ? base : variantOf(base, v.value);
           const st = workoutStats(parseWorkout(text));
@@ -415,9 +432,9 @@ export function WorkoutComposer({
               type="button"
               role="radio"
               aria-checked={variant === v.value}
-              className="card pressable"
+              className="card pressable variant-card"
               onClick={() => applyVariant(v.value)}
-              style={{ textAlign: 'left', display: 'grid', gap: 4, padding: 10, background: 'var(--fill)', boxShadow: variant === v.value ? 'inset 0 0 0 2px var(--tint)' : undefined }}
+              style={{ boxShadow: variant === v.value ? 'inset 0 0 0 2px var(--tint)' : undefined }}
             >
               <span className="caption secondary">{v.label}</span>
               <b className="tabular-nums">{reps ? `${reps} répétition${Number(reps) > 1 ? 's' : ''}` : formatDuration(st.seconds)}</b>
@@ -430,8 +447,20 @@ export function WorkoutComposer({
       </div>
       <p className="section-footer">À l’attribution, chaque athlète peut recevoir la variante adaptée à sa forme.</p>
 
-      <h3 className="section-header">Structure</h3>
-      <StructureEditor key={`${sport}-${rev}`} description={description} sport={sport} onChange={onStructure} />
+      {usage && (
+        <>
+          <h3 className="section-header">Utilisée</h3>
+          <div className="group" style={{ padding: '10px 16px' }}>
+            <span className="tabular-nums">
+              {usage.sentCount === 0 ? 'Jamais envoyée' : `${usage.sentCount} fois`}
+              {usage.lastSentAt && ` · dernière le ${dayjs(usage.lastSentAt).format('D MMM')}`}
+            </span>
+          </div>
+        </>
+      )}
+      {inline && <p className="section-footer">« Attribuer… » s’ouvre ici, à la place de la séance. Échap pour fermer.</p>}
+      </aside>
+      </div>
 
       {message && (
         <p role={message.ok ? 'status' : 'alert'} className="footnote" style={{ color: message.ok ? 'var(--green)' : 'var(--red)', margin: '12px 4px 0' }}>
@@ -439,6 +468,7 @@ export function WorkoutComposer({
         </p>
       )}
 
+      {!inline && (
       <div style={{ padding: '12px 0 34px', display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', gap: 10, marginTop: 20 }}>
         <button
           type="button"
@@ -475,6 +505,7 @@ export function WorkoutComposer({
           Attribuer…
         </button>
       </div>
+      )}
 
       {savedId && (
         <button

@@ -18,6 +18,9 @@ vi.mock('@/hooks/useCoach', () => {
     useSaveWorkout: () => mutation,
     useDeleteSavedWorkout: () => mutation,
     useMarkUsed: () => mutation,
+    useSavedWorkouts: () => ({
+      data: { workouts: [{ id: 'w9', name: 'Seuil', sport: 'Ride', description: '- 10m 97%', favorite: false, sentCount: 12, lastSentAt: '2026-12-01T08:00:00Z', updatedAt: '2026-11-20T08:00:00Z' }] },
+    }),
   };
 });
 vi.mock('@/hooks/useCare', () => ({
@@ -150,5 +153,28 @@ describe('WorkoutComposer › Enregistrer', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('aucun palier lisible');
     expect(mutation.mutateAsync).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
+describe('WorkoutComposer dans la page (maquette Y)', () => {
+  afterEach(cleanup);
+
+  it('le nom en titre, Enregistrer et Attribuer… en haut seulement, et l’usage de la séance', () => {
+    const onClose = vi.fn();
+    render(<WorkoutComposer draft={{ key: 'y', name: 'Seuil', description: '- 10m 97%', sport: 'Ride', savedId: 'w9' }} onClose={onClose} inline />);
+    expect(screen.getByRole('region', { name: 'Seuil' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Seuil' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Enregistrer' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Attribuer…' })).toHaveLength(1);
+    expect(screen.getByText(/^12 fois · dernière le 1 /)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Fermer' }));
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('le titre suit le nom tapé', () => {
+    render(<WorkoutComposer draft={{ key: 'z', name: 'Seuil', description: '- 10m 97%', sport: 'Ride' }} onClose={() => {}} inline />);
+    fireEvent.change(screen.getByLabelText('Nom de la séance'), { target: { value: 'Seuil 2×20' } });
+    expect(screen.getByRole('heading', { name: 'Seuil 2×20' })).toBeInTheDocument();
+    expect(screen.queryByText(/fois · dernière/)).not.toBeInTheDocument();
   });
 });
