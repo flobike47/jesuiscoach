@@ -290,7 +290,7 @@ export function TeamPlanningWide() {
         )}
       </aside>
 
-      <main style={{ minWidth: 0 }}>
+      <section aria-label="Planning" style={{ minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           <button type="button" aria-label="Période précédente" onClick={() => setWeekStart((w) => w.subtract(span, 'day'))} style={{ color: 'var(--tint)', minWidth: 36, minHeight: 36 }}>
             <ChevronLeft size={20} />
@@ -313,7 +313,8 @@ export function TeamPlanningWide() {
               </button>
             ))}
           </div>
-          <div className="chips" style={{ margin: 0, padding: 0, flex: 1, justifyContent: 'flex-end' }}>
+          {/* Calé à droite par la marge auto (pas justify-content: flex-end, qui rogne le début quand la rangée déborde). */}
+          <div className="chips" style={{ margin: '0 0 0 auto', padding: 0, flex: '0 1 auto', minWidth: 0 }}>
             <button type="button" className={group == null ? 'chip active' : 'chip'} aria-pressed={group == null} onClick={() => setGroup(null)}>
               Tous · {cal.data?.athletes.length ?? 0}
             </button>
@@ -466,7 +467,7 @@ export function TeamPlanningWide() {
             {error}
           </p>
         )}
-      </main>
+      </section>
 
       {drag && (
         <div className="wide-ghost" style={{ left: drag.x + 12, top: drag.y + 12 }} aria-hidden>

@@ -1,16 +1,18 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import '@testing-library/jest-dom/vitest';
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { QueryClientProvider, QueryClient } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
+import dayjs from 'dayjs';
 import { CalendarView } from './Calendar';
 
 // Mocke les hooks
+const calData = vi.hoisted(() => ({ events: [] as Array<Record<string, unknown>> }));
 vi.mock('@/hooks/useCoach', () => ({
   useTeam: () => ({ data: { athletes: [] }, isLoading: false, error: null }),
   useCalendar: () => ({
     data: {
-      events: [],
+      events: calData.events,
       activities: [],
       doneEventIds: [],
     },
@@ -59,6 +61,43 @@ describe('CalendarView - vue semaine', () => {
 
   beforeEach(() => {
     queryClient = new QueryClient();
+    calData.events = [];
+  });
+  afterEach(cleanup);
+
+  const renderWeek = () =>
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <CalendarView fixed={{ id: 'athlete-1', title: 'Mon Plan' }} account={false} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+  it('jour vide : un seul « Ajouter », pas de « + » en plus (maquette C)', () => {
+    renderWeek();
+    expect(screen.getAllByRole('button', { name: 'Ajouter' })).toHaveLength(7);
+    expect(screen.queryAllByRole('button', { name: /^Ajouter le / })).toHaveLength(0);
+  });
+
+  it('séance sans structure : durée sous le nom, pas de « / 0 prévue », « + » pour en ajouter une autre', () => {
+    const today = dayjs().format('YYYY-MM-DD');
+    calData.events = [
+      { id: 'r1', category: 'WORKOUT', type: 'WeightTraining', start_date_local: `${today}T18:30:00`, name: 'Renfo gainage + jambes', description: '3 tours', durationSec: 2700, targetRpe: 6 },
+    ];
+    renderWeek();
+    expect(screen.getByText('45 min · effort 6')).toBeInTheDocument();
+    expect(screen.queryByText(/prévue$/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: `Ajouter le ${dayjs().format('dddd D MMMM')}` })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Ajouter' })).toHaveLength(6);
+  });
+
+  it('séance structurée : charge prévue et « durée · charge » sous le nom', () => {
+    const today = dayjs().format('YYYY-MM-DD');
+    calData.events = [{ id: 's1', category: 'WORKOUT', type: 'Ride', start_date_local: `${today}T00:00:00`, name: 'Seuil', description: '- 60m 100%' }];
+    renderWeek();
+    expect(screen.getByText('1:00 · charge 100')).toBeInTheDocument();
+    expect(screen.getByText(/\/ 100 prévue/)).toBeInTheDocument();
   });
 
   it('affiche 7 lignes de jour même sans événement', () => {

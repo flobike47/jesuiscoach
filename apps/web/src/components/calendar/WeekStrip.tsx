@@ -35,10 +35,11 @@ export function WeekStrip({ athleteId }: { athleteId: string }) {
       <h2 className="section-header" style={{ display: 'flex', justifyContent: 'space-between' }}>
         <span>Cette semaine</span>
         <span className="tabular-nums" style={{ textTransform: 'none' }}>
-          charge {formatLoad(totals.done)} / {formatLoad(totals.planned)}
+          charge {formatLoad(totals.done)}
+          {totals.planned > 0 && ` / ${formatLoad(totals.planned)}`}
         </span>
       </h2>
-      <div className="card" role="img" aria-label={`Cette semaine : charge faite ${formatLoad(totals.done)} sur ${formatLoad(totals.planned)} prévue`}>
+      <div className="card" role="img" aria-label={`Cette semaine : charge faite ${formatLoad(totals.done)}${totals.planned > 0 ? ` sur ${formatLoad(totals.planned)} prévue` : ''}`}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', alignItems: 'end', gap: 6, height: 64 }}>
           {days.map((d) =>
             d.done > 0 ? (

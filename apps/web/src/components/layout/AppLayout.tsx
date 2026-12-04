@@ -63,7 +63,7 @@ export default function AppLayout() {
   return (
     <>
       <NavProgress />
-      <main>
+      <main className="app-main">
         <div style={{ maxWidth: 720, margin: '0 auto', padding: '0 16px' }}>
           <UpdateBanner />
           <IosInstallHint />

@@ -133,8 +133,9 @@ function simulate(k: number, now: Date): DemoAthlete {
         category: 'WORKOUT' as const,
         type: 'Ride',
         start_date_local: `${date}T00:00:00`,
-        name: d === 0 ? names[idx] : 'Séance prévue',
-        description: d === 0 ? descriptions[idx] : undefined,
+        // Nom et structure sur toutes les séances : la démo montre durée, charge et profil (maquettes C, T).
+        name: names[idx],
+        description: descriptions[idx],
       };
       events.push(ev);
     }
