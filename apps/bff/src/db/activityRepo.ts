@@ -271,7 +271,7 @@ export async function bestsInWindow(userId: string, from: string, to: string): P
   const { rows } = await db().query<{ activity_id: string; name: string | null; start_local: string; secs: number; watts: number }>(
     `select b.activity_id, a.name, a.start_local, b.secs, b.watts
      from activity_bests b join activities a on a.user_id = b.user_id and a.id = b.activity_id
-     where b.user_id = $1 and a.start_local >= $2 and a.start_local < $3`,
+     where b.user_id = $1 and a.sport = 'Ride' and a.start_local >= $2 and a.start_local < $3`,
     [userId, `${from}T00:00:00`, `${nextDay(to)}T00:00:00`],
   );
   return rows.map((r) => ({ activityId: r.activity_id, name: r.name, startLocal: r.start_local, secs: r.secs, watts: r.watts }));
