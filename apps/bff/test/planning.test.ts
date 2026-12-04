@@ -12,13 +12,13 @@ vi.mock('ioredis', async () => {
 });
 
 /** Source factice : bibliothèque fixe, écritures calendrier enregistrées (jamais d'appel à Intervals.icu). */
-const { writes, state } = vi.hoisted(() => ({ writes: [] as Array<{ id: string; w: NewWorkoutEvent }>, state: { failFor: '' } }));
+const { writes, state } = vi.hoisted(() => ({ writes: [] as Array<{ id: string; w: NewWorkoutEvent }>, state: { failFor: '', folderCalls: 0 } }));
 vi.mock('../src/sources.js', async (orig) => ({
   ...(await orig<typeof import('../src/sources.js')>()),
   sourceFor: async () => ({
-    folders: async () => [
+    folders: async () => (state.folderCalls++, [
       { id: 1, name: 'Hiver', children: [{ id: 11, name: 'Tempo', type: 'Ride', description: '- 20m 80%' }] },
-    ],
+    ]),
     createEvent: async (id: string, ev: { date: string; name: string; description?: string; sport?: NewWorkoutEvent['sport'] }) => {
       if (id === state.failFor) throw new Error('refus');
       writes.push({ id, w: { date: ev.date, name: ev.name, description: ev.description ?? '', sport: ev.sport } });
@@ -124,6 +124,18 @@ describe('routes de planification', () => {
   it('lit la bibliothèque Intervals.icu du coach', async () => {
     const res = await call('GET', '/api/library', 'token-a');
     expect(res.json()).toEqual({ folders: [{ id: '1', name: 'Hiver', workouts: [{ id: '11', name: 'Tempo', description: '- 20m 80%', sport: 'Ride' }] }] });
+  });
+
+  it('sans le droit « Bibliothèque » (décoché à la connexion) : aucun appel, reconnexion proposée', async () => {
+    const scope = (s: string) =>
+      db.query(`insert into intervals_tokens (user_id, access_token_enc, scope) values ($1, 'x', $2) on conflict (user_id) do update set scope = excluded.scope`, [USER_A, s]);
+    await scope('ACTIVITY:READ,WELLNESS:WRITE,CALENDAR:WRITE,SETTINGS:WRITE');
+    const before = state.folderCalls;
+    expect((await call('GET', '/api/library', 'token-a')).json()).toEqual({ folders: [], needsReconnect: true });
+    expect(state.folderCalls).toBe(before);
+    await scope('ACTIVITY:READ,LIBRARY:READ');
+    expect((await call('GET', '/api/library', 'token-a')).json().folders).toHaveLength(1);
+    expect(state.folderCalls).toBe(before + 1);
   });
 
   it('crée, liste, modifie et supprime un plan', async () => {

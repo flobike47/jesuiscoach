@@ -1,12 +1,14 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { requireUser, type AuthUser } from '../auth.js';
 import { createEvent } from '../calendarService.js';
+import { config } from '../config.js';
 import {
   deletePlan,
   deleteSavedWorkout,
   incrementSavedWorkoutUsage,
   insertPlan,
   insertSavedWorkout,
+  intervalsScopeOf,
   planOf,
   plansOf,
   savedWorkoutsOf,
@@ -18,6 +20,7 @@ import {
 } from '../db/repo.js';
 import { validateSport } from '../lib/sport.js';
 import { libraryView } from '../lib/library.js';
+import { mayUse } from '../lib/scopes.js';
 import { PLAN_LIMITS, planDates, validatePlanWorkouts } from '../lib/plans.js';
 import { enforceQuota } from '../ratelimit.js';
 import { sourceFor, teamOf } from '../sources.js';
@@ -84,9 +87,14 @@ function planInput(body: PlanBody | undefined) {
 }
 
 export async function registerPlanningRoutes(app: FastifyInstance) {
-  /** Bibliothèque Intervals.icu du coach (séances vélo envoyables). */
+  /**
+   * Bibliothèque Intervals.icu du coach (séances vélo envoyables). Sans le droit
+   * « Bibliothèque » (décoché par défaut à la connexion), aucun appel : liste
+   * vide et `needsReconnect`, pour dire au coach quoi cocher.
+   */
   app.get('/library', async (req) => {
     const me = requireCoach(req);
+    if (!config.demoMode && !mayUse(await intervalsScopeOf(me.id), 'LIBRARY', 'READ')) return { folders: [], needsReconnect: true };
     const folders = await (await sourceFor(me.athleteId)).folders(me.athleteId);
     return { folders: libraryView(folders) };
   });
