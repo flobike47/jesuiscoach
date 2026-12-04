@@ -41,6 +41,23 @@ interface AssignBody {
   replaces?: unknown;
 }
 
+/**
+ * Notification à un athlète (séance attribuée, repos prescrit). N'échoue jamais
+ * l'action qui la déclenche : pas de compte, pas d'appareil, push non configuré
+ * ou en démo, elle n'est simplement pas envoyée. Renvoie true si un appareil l'a reçue.
+ */
+async function notifyAthlete(athleteId: string, payload: { title: string; body: string; url: string; tag: string }, log: FastifyRequest['log']): Promise<boolean> {
+  if (!pushConfigured || config.demoMode) return false;
+  try {
+    const user = await findUserByAthlete(athleteId);
+    if (!user) return false;
+    return (await sendToUser(user.id, payload, log)).sent > 0;
+  } catch (err) {
+    log.warn({ err, athleteId }, 'notification non envoyée');
+    return false;
+  }
+}
+
 /** Accès en lecture ou en écriture au calendrier d'un athlète : connecté, id valide, droit de voir (404 sinon). */
 export async function access(req: FastifyRequest, id: string): Promise<{ me: AuthUser; by: 'athlete' | 'coach' }> {
   const me = requireUser(req);
@@ -112,7 +129,12 @@ export async function registerCalendarRoutes(app: FastifyInstance) {
     const plan = await planRestRange(id, input);
     // Toutes les écritures (repos + séances retirées) débitées d'avance.
     await enforceQuota(me.id, 'editCalendar', Math.max(1, plan.days.length + plan.toRemove.length));
-    return applyRestRange(id, input, plan);
+    const result = await applyRestRange(id, input, plan);
+    // Les dates seulement : le motif peut toucher à la santé, il reste dans l'app.
+    const when = input.from === input.to ? `le ${formatDay(input.from)}` : `du ${formatDay(input.from)} au ${formatDay(input.to)}`;
+    const notified =
+      input.notify && result.created > 0 ? await notifyAthlete(id, { title: 'Repos prescrit par ton coach', body: `Repos ${when}`, url: 'plan', tag: `repos-${input.from}` }, req.log) : false;
+    return { ...result, notified };
   });
 
   /** Modifie une séance / compétition / note (corps partiel). `eventId` : id Intervals.icu ou id de l'app. */
@@ -218,20 +240,10 @@ export async function registerCalendarRoutes(app: FastifyInstance) {
 
     // Notification aux athlètes servis : n'échoue jamais l'envoi (appareil absent, push non configuré).
     let notified = 0;
-    if (body.notify === true && pushConfigured && !config.demoMode) {
+    if (body.notify === true) {
       for (const r of results.filter((x) => x.ok)) {
-        try {
-          const user = await findUserByAthlete(r.id);
-          if (!user) continue;
-          const report = await sendToUser(
-            user.id,
-            { title: 'Nouvelle séance de ton coach', body: `${workout.name} · ${formatDay(workout.date)}`, url: 'plan', tag: `seance-${workout.date}` },
-            req.log,
-          );
-          if (report.sent > 0) notified++;
-        } catch (err) {
-          req.log.warn({ err, athleteId: r.id }, 'workouts: notification non envoyée');
-        }
+        const payload = { title: 'Nouvelle séance de ton coach', body: `${workout.name} · ${formatDay(workout.date)}`, url: 'plan', tag: `seance-${workout.date}` };
+        if (await notifyAthlete(r.id, payload, req.log)) notified++;
       }
     }
     return { results, notified };

@@ -385,6 +385,8 @@ export interface RestRangeInput {
   reason: string | null;
   /** Retirer les séances prévues (non faites) de la période. */
   replace: boolean;
+  /** Prévenir l'athlète par une notification (sans le motif, qui peut toucher à la santé). */
+  notify: boolean;
 }
 
 /** Période de repos prescrite par le coach : 1 à 31 jours, pas dans le passé. */
@@ -397,5 +399,6 @@ export function validateRestRange(body: unknown, today: string): RestRangeInput 
   const days = Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000) + 1;
   if (days > REST_RANGE_MAX_DAYS) fail(`${REST_RANGE_MAX_DAYS} jours de repos au plus d’un coup`);
   if (b.replace != null && typeof b.replace !== 'boolean') fail('replace invalide');
-  return { from, to, reason: optionalString(b.reason, 'reason', 4000), replace: b.replace === true };
+  if (b.notify != null && typeof b.notify !== 'boolean') fail('notify invalide');
+  return { from, to, reason: optionalString(b.reason, 'reason', 4000), replace: b.replace === true, notify: b.notify === true };
 }

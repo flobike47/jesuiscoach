@@ -69,7 +69,7 @@ describe('NewEventSheet : prescrire un repos', () => {
     renderPage(<NewEventSheet athleteId="a1" weekStart={dayjs()} defaultDay={dayjs()} onClose={vi.fn()} allowRest />);
     fireEvent.click(screen.getByRole('radio', { name: 'Repos' }));
     fireEvent.change(screen.getByLabelText('Consigne du repos'), { target: { value: 'Étirements' } });
-    fireEvent.click(screen.getByRole('button', { name: 'OK' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter' }));
     await waitFor(() => expect(create).toHaveBeenCalled());
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(create).toHaveBeenCalledWith({ athleteId: 'a1', body: expect.objectContaining({ kind: 'rest', date: today, description: 'Étirements' }) });
@@ -102,11 +102,31 @@ describe('RestRangeSheet : repos sur une période (retours testeurs)', () => {
     const start = dayjs().add(1, 'day').format('YYYY-MM-DD');
     const planned: AppEvent = { id: 'w', category: 'WORKOUT', name: 'Seuil', start_date_local: `${dayjs().add(2, 'day').format('YYYY-MM-DD')}T00:00:00` };
     renderPage(<RestRangeSheet athleteId="a1" athleteName="Léa" defaultFrom={start} events={[planned]} onClose={onClose} />);
-    expect(screen.getByText(/Retirées .*Seuil/)).toBeInTheDocument();
+    // Maquette S : la séance concernée listée, « retirée » ; « reste » si on ne la retire pas.
+    expect(screen.getByText(/· Seuil$/)).toBeInTheDocument();
+    expect(screen.getByText('retirée')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('switch', { name: 'Retirer les séances prévues' }));
+    expect(screen.getByText('reste')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('switch', { name: 'Retirer les séances prévues' }));
     fireEvent.change(screen.getByLabelText('Motif'), { target: { value: 'Coupure de Noël' } });
     fireEvent.click(screen.getByRole('button', { name: 'Prescrire 7 jours de repos' }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(restRange).toHaveBeenCalledWith({ athleteId: 'a1', body: { from: start, to: dayjs(start).add(6, 'day').format('YYYY-MM-DD'), reason: 'Coupure de Noël', replace: true } });
+    expect(restRange).toHaveBeenCalledWith({
+      athleteId: 'a1',
+      body: { from: start, to: dayjs(start).add(6, 'day').format('YYYY-MM-DD'), reason: 'Coupure de Noël', replace: true, notify: true },
+    });
+  });
+
+  it('« Un jour » : la fin suit le début ; « Prévenir Léa » se coupe', async () => {
+    restRange.mockClear();
+    const start = dayjs().add(1, 'day').format('YYYY-MM-DD');
+    renderPage(<RestRangeSheet athleteId="a1" athleteName="Léa Martin" defaultFrom={start} events={[]} onClose={vi.fn()} />);
+    fireEvent.pointerDown(screen.getByRole('tab', { name: 'Un jour' }));
+    expect(screen.queryByLabelText('Au')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('switch', { name: 'Prévenir Léa' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Prescrire 1 jour de repos' }));
+    await waitFor(() => expect(restRange).toHaveBeenCalled());
+    expect(restRange).toHaveBeenCalledWith({ athleteId: 'a1', body: expect.objectContaining({ from: start, to: start, notify: false }) });
   });
 
   it('refuse plus de 31 jours', () => {

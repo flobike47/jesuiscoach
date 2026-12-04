@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import dayjs from 'dayjs';
-import { Avatar } from '@/components/ios';
+import { Avatar, Switch } from '@/components/ios';
 import { AthletePicker } from '@/components/workout/AthletePicker';
 import { useAssignSuggest } from '@/hooks/useCare';
 import { useGroups } from '@/hooks/useTeamPlanning';
@@ -19,6 +20,8 @@ interface SmartAssignProps {
   /** Lots à envoyer : une description (variante, cibles ajustées) par jour. */
   onSend: (groups: Array<{ date: string; description: string; athleteIds: string[]; replaces: Record<string, string> }>, notify: boolean) => Promise<void>;
   isPending: boolean;
+  /** « Même jour pour tous / Meilleur jour pour chacun », posé sous « Quand » (maquette L). */
+  modeSwitch?: ReactNode;
 }
 
 /**
@@ -33,6 +36,7 @@ export function SmartAssign({
   onSelected,
   onSend,
   isPending,
+  modeSwitch,
 }: SmartAssignProps) {
   const [showAthletes, setShowAthletes] = useState(false);
   const [weekStart, setWeekStart] = useState(() => {
@@ -151,27 +155,20 @@ export function SmartAssign({
 
       {showAthletes && <AthletePicker athletes={athletes} selected={selected} onChange={onSelected} />}
 
-      {/* Fenêtre de placement (semaine) */}
-      <h3 className="section-header">Quand</h3>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-        <button
-          type="button"
-          onClick={() => setWeekStart(dayjs(weekStart).subtract(7, 'day').format('YYYY-MM-DD'))}
-          style={{ minHeight: 44, padding: '0 8px', color: 'var(--tint)' }}
-        >
-          ‹
-        </button>
-        <span style={{ flex: 1, textAlign: 'center', fontSize: '15px', fontWeight: 600 }}>
-          Semaine du {dayjs(weekStart).format('DD MMM')}
+      {/* Fenêtre de placement (semaine) : dans l'en-tête « Quand » (maquette L). */}
+      <h3 className="section-header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <span>Quand</span>
+        <span style={{ display: 'flex', alignItems: 'center', textTransform: 'none' }}>
+          <button type="button" aria-label="Semaine précédente" onClick={() => setWeekStart(dayjs(weekStart).subtract(7, 'day').format('YYYY-MM-DD'))} style={{ minWidth: 36, minHeight: 36, color: 'var(--tint)', display: 'grid', placeItems: 'center' }}>
+            <ChevronLeft size={16} />
+          </button>
+          <span className="tabular-nums">semaine du {dayjs(weekStart).format('D MMM')}</span>
+          <button type="button" aria-label="Semaine suivante" onClick={() => setWeekStart(dayjs(weekStart).add(7, 'day').format('YYYY-MM-DD'))} style={{ minWidth: 36, minHeight: 36, color: 'var(--tint)', display: 'grid', placeItems: 'center' }}>
+            <ChevronRight size={16} />
+          </button>
         </span>
-        <button
-          type="button"
-          onClick={() => setWeekStart(dayjs(weekStart).add(7, 'day').format('YYYY-MM-DD'))}
-          style={{ minHeight: 44, padding: '0 8px', color: 'var(--tint)' }}
-        >
-          ›
-        </button>
-      </div>
+      </h3>
+      {modeSwitch}
 
       {/* Encart explicatif */}
       <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', margin: '14px 4px 10px' }}>
@@ -194,7 +191,11 @@ export function SmartAssign({
       </div>
 
       {/* Suggestions */}
-      {suggestQuery.isLoading ? (
+      {selected.size === 0 ? (
+        <div style={{ padding: '12px 16px', textAlign: 'center', color: 'var(--label-2)' }}>
+          Choisis pour qui : un groupe ci-dessus, ou des athlètes avec « Choisir… ».
+        </div>
+      ) : suggestQuery.isLoading ? (
         <div style={{ padding: '12px 16px', textAlign: 'center', color: 'var(--label-2)' }}>
           Calcul des placements…
         </div>
@@ -255,7 +256,8 @@ export function SmartAssign({
       )}
 
       {/* Compteur et boutons */}
-      <div style={{ padding: '12px 16px 34px', borderTop: '.5px solid var(--separator)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+      {/* Pied collé en bas de la feuille pendant le défilement (maquette L). */}
+      <div className="sheet-sticky-footer">
         <div className="footnote" style={{ color: heavy.length ? 'var(--orange)' : 'var(--label-2)' }}>
           {heavy.length === 0
             ? 'Charge de la semaine : aucun athlète au-delà de +15 % de son habitude.'
@@ -263,7 +265,7 @@ export function SmartAssign({
         </div>
         <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 44, fontSize: 15 }}>
           Prévenir les athlètes
-          <input type="checkbox" role="switch" checked={notify} onChange={(e) => setNotify(e.target.checked)} style={{ width: 22, height: 22, accentColor: 'var(--green)' }} />
+          <Switch checked={notify} onChange={setNotify} />
         </label>
 
         <button
@@ -284,7 +286,9 @@ export function SmartAssign({
         >
           {isPending
             ? 'Planification…'
-            : planningCount === 0
+            : selected.size === 0
+              ? 'Choisis des athlètes'
+              : planningCount === 0
               ? 'Aucune séance à planifier'
               : `Planifier ${planningCount} séance${planningCount > 1 ? 's' : ''}`}
         </button>

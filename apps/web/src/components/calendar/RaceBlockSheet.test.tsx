@@ -59,10 +59,11 @@ describe('RaceBlockSheet', () => {
   });
 
   it('garde au moins une séance clé', () => {
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Sweet spot' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Seuil' }));
-    const last = screen.getByRole('checkbox', { name: 'Sortie longue' });
-    expect(last).toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Sweet spot' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Seuil' }));
+    expect(screen.getByRole('button', { name: 'Seuil' })).toHaveAttribute('aria-pressed', 'false');
+    const last = screen.getByRole('button', { name: 'Sortie longue' });
+    expect(last).toHaveAttribute('aria-pressed', 'true');
     expect(last).toBeDisabled();
   });
 

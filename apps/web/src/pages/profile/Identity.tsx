@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Page, Placeholder, Section, Segmented } from '@/components/ios';
+import { DateRow, Page, Placeholder, Section, Segmented } from '@/components/ios';
 import { NumberStepper } from '@/components/common/NumberStepper';
 import { PageLoader } from '@/components/common/PageLoader';
 import { useProfileTarget } from '@/hooks/useProfileTarget';
@@ -95,20 +95,15 @@ export function IdentityFields({
   const sexOptions = sexRequired ? SEX_OPTIONS.filter((o) => o.value !== 'none') : SEX_OPTIONS;
   return (
     <>
-      <div className="cell">
-        <label htmlFor="identity-birth" style={{ flex: 1 }}>
-          Date de naissance
-        </label>
-        <input
-          id="identity-birth"
-          type="date"
-          value={values.birthDate ?? ''}
-          min={LIMITS.birthMin}
-          max={maxBirthDate(todayIso())}
-          onChange={(e) => onChange({ birthDate: e.target.value || null })}
-          style={{ fontSize: 16, background: 'transparent', color: 'var(--label)', border: 0 }}
-        />
-      </div>
+      <DateRow
+        title="Date de naissance"
+        label="Date de naissance"
+        withYear
+        value={values.birthDate ?? ''}
+        min={LIMITS.birthMin}
+        max={maxBirthDate(todayIso())}
+        onChange={(v) => onChange({ birthDate: v || null })}
+      />
       <div className="cell" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8, padding: '10px 16px' }}>
         <span>Sexe</span>
         <Segmented<SexChoice> value={sexChoice} options={sexOptions} onChange={(c) => onChange({ sex: c === 'none' ? null : c })} label="Sexe" />

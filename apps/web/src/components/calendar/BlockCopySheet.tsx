@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import dayjs from 'dayjs';
-import { Sheet } from '@/components/ios';
+import { DateRow, Sheet } from '@/components/ios';
 import { NumberStepper } from '@/components/common/NumberStepper';
 import { AthletePicker } from '@/components/workout/AthletePicker';
 import { useCalendar } from '@/hooks/useCoach';
@@ -79,13 +79,7 @@ export function BlockCopySheet({
 
       <h3 className="section-header">Arrivée</h3>
       <div className="group">
-        <input
-          type="date"
-          className="field"
-          aria-label="Semaine d’arrivée"
-          value={start}
-          onChange={(e) => e.target.value && setTarget(e.target.value)}
-        />
+        <DateRow title="Semaine du" label="Semaine d’arrivée" value={start} onChange={setTarget} required />
       </div>
       <p className="section-footer">
         Semaine du lundi {fmt(start)} au dimanche {fmt(blockEnd(start, weeks))}. Chaque séance garde son jour de la semaine.

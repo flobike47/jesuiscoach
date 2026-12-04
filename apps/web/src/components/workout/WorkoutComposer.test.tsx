@@ -58,7 +58,12 @@ describe('WorkoutComposer', () => {
   it("passe à l'étape d'attribution puis revient", () => {
     fireEvent.change(screen.getByLabelText('Décris-la en une ligne'), { target: { value: '3x12 SS r4' } });
     fireEvent.click(screen.getByRole('button', { name: /Attribuer/ }));
-    // Par défaut : le meilleur jour pour chacun ; « Même jour pour tous » rend le choix de date.
+    // Maquette L : le nom de la séance en titre, « ‹ Séance » à gauche ; personne de choisi : on le dit.
+    expect(screen.getByRole('dialog', { name: 'Sweet spot 3×12' })).toBeInTheDocument();
+    expect(screen.getByText(/Choisis pour qui/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Choisis des athlètes' })).toBeDisabled();
+    // « Même jour » d'abord, mais le meilleur jour pour chacun reste le choix par défaut.
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Même jour pour tous', 'Meilleur jour pour chacun']);
     expect(screen.getByRole('tab', { name: 'Meilleur jour pour chacun' })).toHaveAttribute('aria-selected', 'true');
     fireEvent.pointerDown(screen.getByRole('tab', { name: 'Même jour pour tous' }));
     expect(screen.getByLabelText('Date')).toBeInTheDocument();

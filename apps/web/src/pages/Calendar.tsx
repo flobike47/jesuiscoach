@@ -533,7 +533,7 @@ export function CalendarView({ fixed, account }: { fixed?: { id: string; title: 
           }}
         />
       )}
-      {adding && athleteId && <NewEventSheet athleteId={athleteId} weekStart={weekStart} defaultDay={addingDay ?? selectedDay} allowRest={!fixed} onClose={() => { setAdding(false); setAddingDay(null); }} />}
+      {adding && athleteId && <NewEventSheet athleteId={athleteId} athleteName={fixed ? undefined : athletes.find((a) => a.id === athleteId)?.name} weekStart={weekStart} defaultDay={addingDay ?? selectedDay} allowRest={!fixed} onClose={() => { setAdding(false); setAddingDay(null); }} />}
 
       {showCopyWeek && (
         <Sheet open onClose={() => setShowCopyWeek(false)} title="Actions de la semaine">

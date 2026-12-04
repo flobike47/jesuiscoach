@@ -42,7 +42,6 @@ export function FeedbackForm({
   const [feeling, setFeeling] = useState<number | null>(initial?.feeling ?? null);
   const [rpe, setRpe] = useState<number | null>(initial?.rpe ?? null);
   const [note, setNote] = useState(initial?.note ?? '');
-  const [noteOpen, setNoteOpen] = useState(Boolean(initial?.note));
   const [error, setError] = useState<string | null>(null);
   const dirty = feeling !== (initial?.feeling ?? null) || rpe !== (initial?.rpe ?? null) || note !== (initial?.note ?? '');
 
@@ -122,19 +121,18 @@ export function FeedbackForm({
       {/* Effort perçu (seulement s'il y a une sortie) */}
       {withEffort && (
         <>
-          <div className="cell" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-            <span>Effort perçu</span>
-            <span style={{ fontSize: 15, fontWeight: 600, color: rpe ? 'var(--label)' : 'var(--label-2)', fontVariantNumeric: 'tabular-nums' }}>
+          <div className="cell" style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 12 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+            <span style={{ fontSize: 15 }}>Effort perçu</span>
+            <span style={{ fontSize: 15, fontWeight: 600, color: rpe ? 'var(--orange)' : 'var(--label-2)', fontVariantNumeric: 'tabular-nums' }}>
               {rpe ? `${rpe} · ${RPE_LABELS[rpe]}` : '–'}
             </span>
           </div>
           <div
-            className="cell"
             style={{
               display: 'grid',
               gridTemplateColumns: 'repeat(10, minmax(0, 1fr))',
               gap: 4,
-              padding: '10px 16px',
             }}
             role="radiogroup"
             aria-label="Effort perçu de 1 à 10"
@@ -154,7 +152,7 @@ export function FeedbackForm({
                   background: rpe === value ? 'var(--orange)' : 'var(--fill)',
                   color: rpe === value ? 'var(--label)' : 'var(--label-2)',
                   fontWeight: 600,
-                  fontSize: 13,
+                  fontSize: 15,
                   border: 'none',
                   cursor: 'pointer',
                   fontVariantNumeric: 'tabular-nums',
@@ -164,59 +162,42 @@ export function FeedbackForm({
               </button>
             ))}
           </div>
-          <div className="cell" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--label-2)', padding: '10px 16px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--label-2)' }}>
             <span>Très facile</span>
             <span>Maximal</span>
+          </div>
           </div>
         </>
       )}
 
-      {/* Note repliée derrière lien ou dépliée si elle existe */}
+      {/* Un mot pour le coach : champ visible d'emblée */}
       {withEffort && (
-        <div className="cell" style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
-          {!noteOpen && (
-            <button
-              type="button"
-              onClick={() => setNoteOpen(true)}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: 'var(--tint)',
-                cursor: 'pointer',
-                fontSize: 15,
-                textAlign: 'left',
-                padding: 0,
-              }}
-            >
-              {note ? 'Modifier un mot' : 'Ajouter un mot'}
-            </button>
-          )}
-          {noteOpen && (
-            <label style={{ display: 'flex', flexDirection: 'column', gap: 6, borderTop: '0.5px solid var(--separator)', paddingTop: 12 }}>
-              <span className="footnote secondary">Un mot pour ton coach</span>
-              <textarea
-                aria-label="Un mot pour ton coach"
-                placeholder="Sommeil, douleur, motivation…"
-                maxLength={500}
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                style={{ minHeight: 72, fontFamily: 'inherit', fontSize: 15, background: 'var(--fill)', borderRadius: 10, border: 'none', padding: '10px 12px', resize: 'none' }}
-              />
-            </label>
-          )}
-        </div>
+        <label className="cell" style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
+          <span className="footnote secondary">Un mot pour ton coach</span>
+          <textarea
+            aria-label="Un mot pour ton coach"
+            placeholder="Sommeil, douleur, motivation…"
+            maxLength={500}
+            rows={2}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            style={{ minHeight: 64, fontFamily: 'inherit', fontSize: 15, color: 'var(--label)', background: 'var(--fill)', borderRadius: 10, border: 'none', padding: '10px 12px', resize: 'none' }}
+          />
+        </label>
       )}
 
       {(dirty || !saved) && (
-        <button
-          type="button"
-          className="cell"
-          onClick={submit}
-          disabled={pending}
-          style={{ color: 'var(--tint)', fontWeight: 600, justifyContent: 'center', minHeight: 48 }}
-        >
-          {pending ? 'Envoi…' : submitLabel}
-        </button>
+        <div className="cell" style={{ display: 'block' }}>
+          <button
+            type="button"
+            className="button filled block pressable"
+            onClick={submit}
+            disabled={pending}
+            style={{ minHeight: 48, borderRadius: 12, fontSize: 17, opacity: pending ? 0.6 : 1 }}
+          >
+            {pending ? 'Envoi…' : submitLabel}
+          </button>
+        </div>
       )}
       {error && (
         <p role="alert" className="footnote" style={{ color: 'var(--red)', margin: 0, padding: '0 16px 12px' }}>

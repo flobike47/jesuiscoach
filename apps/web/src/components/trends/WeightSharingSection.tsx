@@ -1,5 +1,5 @@
 import dayjs from 'dayjs';
-import { Section } from '@/components/ios';
+import { Section, Switch } from '@/components/ios';
 import { useSetWeightSharing, useWeightSharing } from '@/hooks/useWeight';
 
 /**
@@ -29,16 +29,7 @@ export function WeightSharingSection() {
         <label htmlFor="share-weight" style={{ flex: 1 }}>
           Évolution de mon poids
         </label>
-        <input
-          id="share-weight"
-          type="checkbox"
-          role="switch"
-          className="switch"
-          checked={checked}
-          aria-checked={checked}
-          disabled={!q.data || save.isPending}
-          onChange={(e) => save.mutate(e.target.checked)}
-        />
+        <Switch label="Évolution de mon poids" checked={checked} disabled={!q.data || save.isPending} onChange={(v) => save.mutate(v)} />
       </div>
       {(save.error || q.error) && (
         <p role="alert" className="footnote" style={{ padding: '0 16px 8px', margin: 0, color: 'var(--red)' }}>

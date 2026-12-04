@@ -85,6 +85,8 @@ export interface RestRangeInput {
   reason?: string | null;
   /** Retirer les séances prévues (non faites) de la période. */
   replace: boolean;
+  /** Prévenir l'athlète par une notification (dates seulement, sans le motif). */
+  notify?: boolean;
 }
 
 export interface EventInput {
@@ -161,7 +163,7 @@ export const calendarApi = {
 
   teamSeries: () => get<{ series: TeamSeries[] }>('/team/series'),
   restRange: (athleteId: string, body: RestRangeInput) =>
-    post<{ created: number; removed: number; errors: Array<{ day: string; error: string }> }>(`${base(athleteId)}/rest-range`, body),
+    post<{ created: number; removed: number; errors: Array<{ day: string; error: string }>; notified?: boolean }>(`${base(athleteId)}/rest-range`, body),
 
   teamToday: (date: string) => get<{ date: string; athletes: TeamDayAthlete[] }>('/team/today', { date }),
 

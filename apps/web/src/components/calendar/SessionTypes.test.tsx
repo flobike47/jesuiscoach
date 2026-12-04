@@ -55,7 +55,7 @@ describe('NewEventSheet : séances personnalisées (retours testeurs)', () => {
     fireEvent.change(screen.getByLabelText('Heure (facultative)'), { target: { value: '18:30' } });
     fireEvent.click(screen.getByRole('radio', { name: '6, soutenu' }));
     fireEvent.change(screen.getByLabelText('Consignes de la séance'), { target: { value: '3 tours : squat × 12' } });
-    fireEvent.click(screen.getByRole('button', { name: 'OK' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter' }));
     await waitFor(() => expect(create).toHaveBeenCalled());
     expect(create).toHaveBeenCalledWith({
       athleteId: 'a1',
@@ -63,12 +63,34 @@ describe('NewEventSheet : séances personnalisées (retours testeurs)', () => {
     });
   });
 
+  it('renfo : 45 min proposées (maquette P), modifiables', async () => {
+    renderPage(<NewEventSheet athleteId="a1" weekStart={dayjs()} defaultDay={dayjs()} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('radio', { name: 'Renfo' }));
+    fireEvent.change(screen.getByLabelText('Nom'), { target: { value: 'Gainage' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter' }));
+    await waitFor(() => expect(create).toHaveBeenCalled());
+    expect(create).toHaveBeenCalledWith({ athleteId: 'a1', body: expect.objectContaining({ sport: 'Strength', durationSec: 2700 }) });
+  });
+
+  it('« Pour Léa · date · changer » : le choix du jour s’ouvre à la demande (maquette O)', async () => {
+    renderPage(<NewEventSheet athleteId="a1" athleteName="Léa" weekStart={dayjs()} defaultDay={dayjs()} onClose={vi.fn()} />);
+    expect(screen.getByText('Léa')).toBeInTheDocument();
+    expect(screen.getByText(dayjs().format('dddd D MMMM'))).toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup', { name: 'Jour de la semaine' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'changer' }));
+    const other = dayjs().add(1, 'day');
+    fireEvent.change(screen.getByLabelText('Autre date'), { target: { value: other.format('YYYY-MM-DD') } });
+    fireEvent.change(screen.getByLabelText('Nom'), { target: { value: 'Seuil' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter' }));
+    await waitFor(() => expect(create).toHaveBeenCalledWith({ athleteId: 'a1', body: expect.objectContaining({ date: other.format('YYYY-MM-DD') }) }));
+  });
+
   it('crée un débriefing (sans sport) avec son heure', async () => {
     renderPage(<NewEventSheet athleteId="a1" weekStart={dayjs()} defaultDay={dayjs()} onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole('radio', { name: 'Débriefing' }));
     fireEvent.change(screen.getByLabelText('Nom'), { target: { value: 'Bilan du bloc' } });
     fireEvent.change(screen.getByLabelText('Heure (facultative)'), { target: { value: '19:00' } });
-    fireEvent.click(screen.getByRole('button', { name: 'OK' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter' }));
     await waitFor(() => expect(create).toHaveBeenCalled());
     const body = (create.mock.calls[0] as unknown as [{ body: Record<string, unknown> }])[0].body;
     expect(body).toMatchObject({ kind: 'meeting', name: 'Bilan du bloc', startTime: '19:00' });
@@ -124,7 +146,7 @@ describe('plusieurs séances par jour (retours testeurs)', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('« Matin » ajoutée');
     expect(screen.getByLabelText('Nom')).toHaveValue('');
     fireEvent.change(screen.getByLabelText('Nom'), { target: { value: 'Soir' } });
-    fireEvent.click(screen.getByRole('button', { name: 'OK' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter' }));
     await waitFor(() => expect(create).toHaveBeenCalledTimes(2));
     expect(create).toHaveBeenLastCalledWith({ athleteId: 'a1', body: expect.objectContaining({ name: 'Soir', date: today }) });
     expect(onClose).toHaveBeenCalled();
@@ -139,7 +161,7 @@ describe('plusieurs séances par jour (retours testeurs)', () => {
     const names = screen.getAllByRole('button', { name: /^(Matin|Soir) : ouvrir$/ }).map((b) => b.getAttribute('aria-label'));
     expect(names).toEqual(['Matin : ouvrir', 'Soir : ouvrir']);
     fireEvent.click(screen.getByRole('button', { name: `Ajouter le ${dayjs().format('dddd D MMMM')}` }));
-    expect(screen.getByRole('dialog', { name: /Ajouter/ })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Nouvelle séance' })).toBeInTheDocument();
   });
 });
 
@@ -151,7 +173,8 @@ describe('séances récurrentes (retours testeurs)', () => {
     fireEvent.click(screen.getByRole('switch', { name: 'Répéter' }));
     const wd = (dayjs().day() + 6) % 7;
     expect(screen.getAllByRole('button', { pressed: true }).length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByRole('button', { name: 'OK' }));
+    // 4 semaines, un jour par semaine : le bouton annonce les 4 séances.
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter 4 séances' }));
     await waitFor(() => expect(seriesCreate).toHaveBeenCalled());
     expect(create).not.toHaveBeenCalled();
     expect(seriesCreate).toHaveBeenCalledWith({ athleteId: 'a1', body: expect.objectContaining({ kind: 'workout', sport: 'Ride', name: 'Sweet spot', weekdays: [wd], startDay: today, weeks: 4 }) });

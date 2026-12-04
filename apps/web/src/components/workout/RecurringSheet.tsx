@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import dayjs from 'dayjs';
-import { Sheet } from '@/components/ios';
+import { DateRow, Sheet } from '@/components/ios';
 import { NumberStepper } from '@/components/common/NumberStepper';
 import { useTeam } from '@/hooks/useCoach';
 import { useSeriesMutations } from '@/hooks/useCalendarData';
@@ -105,7 +105,7 @@ export function RecurringSheet({ onClose }: { onClose: () => void }) {
 
           <h3 className="section-header">Période</h3>
           <div className="group">
-            <input type="date" className="field" aria-label="À partir du" value={start} onChange={(e) => e.target.value && setStart(e.target.value)} />
+            <DateRow title="À partir du" label="À partir du" value={start} onChange={setStart} required />
           </div>
           <div className="group" style={{ padding: '8px 16px', marginTop: 8 }}>
             <NumberStepper label="Semaines" value={weeks} onChange={setWeeks} min={1} max={RECURRENCE_MAX_WEEKS} step={1} />

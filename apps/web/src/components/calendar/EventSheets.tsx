@@ -3,16 +3,16 @@ import dayjs from 'dayjs';
 import { NumberStepper } from '@/components/common/NumberStepper';
 import { StructureEditor, WorkoutSummary } from '@/components/workout/StructureEditor';
 import { CheckCircle2, Lock } from 'lucide-react';
-import { Cell, Segmented, Sheet } from '@/components/ios';
+import { Cell, DateRow, Segmented, Sheet } from '@/components/ios';
 import { useActivityLink } from '@/hooks/useActivityLink';
 import { useEventMutations, useSeriesMutations } from '@/hooks/useCalendarData';
 import { weekdayOf } from '@/lib/batchSend';
 import { SERIES_MAX_OCCURRENCES, seriesDays } from '@/lib/recurrence';
 import { RepeatFields, type RepeatValue } from './RepeatFields';
 import { convertForSport } from '@/lib/workoutBlocks';
-import { eventTime, isEndurance, SESSION_SPORTS, sessionSportOf, type SessionSport } from '@/lib/sessionType';
+import { DEFAULT_FREE_MINUTES, eventTime, isEndurance, SESSION_SPORTS, sessionSportOf, type SessionSport } from '@/lib/sessionType';
 import type { AppEvent, EventInput, EventPatch, RacePriority } from '@/services/calendarApi';
-import { EntryTypePicker, FreeSessionFields, TimeField, type EntryChoice } from './SessionFields';
+import { DurationRow, EntryTypePicker, FreeSessionFields, TimeField, TimeRow, type EntryChoice } from './SessionFields';
 
 /** Passage d'un sport à l'autre : la structure suit entre sports d'endurance ; sinon le texte reste (consignes). */
 function convertDescription(text: string, from: SessionSport, to: SessionSport): string {
@@ -48,7 +48,7 @@ export function DayPicker({ weekStart, value, onChange }: { weekStart: dayjs.Day
         })}
       </div>
       <div className="group" style={{ marginTop: 8 }}>
-        <input type="date" className="field" aria-label="Autre date" value={value} onChange={(e) => e.target.value && onChange(e.target.value)} />
+        <DateRow title="Autre date" label="Autre date" value={value} onChange={onChange} required />
       </div>
     </>
   );
@@ -381,6 +381,7 @@ const NEW_CHOICES: readonly EntryChoice[] = ['Ride', 'Run', 'Swim', 'Strength', 
  */
 export function NewEventSheet({
   athleteId,
+  athleteName,
   weekStart,
   defaultDay,
   onClose,
@@ -388,6 +389,8 @@ export function NewEventSheet({
   initialChoice = 'Ride',
 }: {
   athleteId: string;
+  /** Pour qui (coach) : « Pour Camille · jeudi 3 décembre ». Absent : l'athlète ajoute pour lui-même. */
+  athleteName?: string;
   weekStart: dayjs.Dayjs;
   defaultDay: dayjs.Dayjs;
   onClose: () => void;
@@ -403,12 +406,14 @@ export function NewEventSheet({
   const [date, setDate] = useState(defaultDay.format('YYYY-MM-DD'));
   const [time, setTime] = useState('');
   const [description, setDescription] = useState('');
-  const [minutes, setMinutes] = useState<number | null>(null);
+  const [minutes, setMinutes] = useState<number | null>(() => DEFAULT_FREE_MINUTES[initialChoice as SessionSport] ?? null);
   const [effort, setEffort] = useState<number | null>(null);
   const [priority, setPriority] = useState<RacePriority>('B');
   const [km, setKm] = useState<number | null>(null);
   const [goalText, setGoalText] = useState('');
   const [error, setError] = useState<string | null>(null);
+  /** Le choix du jour s'ouvre sur « changer » : la date est déjà dans la ligne « Pour … ». */
+  const [pickingDay, setPickingDay] = useState(false);
   /** Dernier ajout quand on enchaîne (« Enregistrer et en ajouter une autre »). */
   const [added, setAdded] = useState<string | null>(null);
   const isSession = (SESSION_SPORTS as readonly string[]).includes(choice);
@@ -418,6 +423,8 @@ export function NewEventSheet({
     if (next === choice) return;
     // La structure suit d'un sport d'endurance à l'autre ; ailleurs, le texte reste tel quel.
     if (sport && (SESSION_SPORTS as readonly string[]).includes(next)) setDescription(convertDescription(description, sport, next as SessionSport));
+    // Durée proposée (renfo 45 min, mobilité 30 min) tant qu'aucune n'est saisie.
+    if (minutes == null) setMinutes(DEFAULT_FREE_MINUTES[next as SessionSport] ?? null);
     setChoice(next);
   };
 
@@ -461,7 +468,7 @@ export function NewEventSheet({
       setName('');
       setDescription('');
       setTime('');
-      setMinutes(null);
+      setMinutes(DEFAULT_FREE_MINUTES[choice as SessionSport] ?? null);
       setEffort(null);
       setKm(null);
       setGoalText('');
@@ -470,22 +477,71 @@ export function NewEventSheet({
     }
   };
 
+  const pending = create.isPending || series.create.isPending;
+  const repeating = repeat.on && (sport != null || choice === 'meeting');
+  const count = repeating ? seriesDays(date, repeat.weekdays, repeat.weeks).length : 1;
+  const free = sport != null && !isEndurance(sport);
+
   return (
     <Sheet
       open
       onClose={onClose}
-      title="Ajouter"
-      action={
-        <button type="button" onClick={() => save()} disabled={create.isPending || series.create.isPending} style={{ color: 'var(--tint)', fontWeight: 600, minHeight: 44 }}>
-          {create.isPending || series.create.isPending ? 'Envoi…' : 'OK'}
-        </button>
+      title={sport ? 'Nouvelle séance' : 'Ajouter'}
+      footer={
+        <>
+          {added && (
+            <p role="status" className="footnote" style={{ color: 'var(--green)', margin: 0 }}>
+              {added.includes('↻') ? added : `« ${added} » ajoutée le ${dayjs(date).format('D MMMM')}. Ajoute la suivante.`}
+            </p>
+          )}
+          {error && (
+            <p role="alert" className="footnote" style={{ color: 'var(--red)', margin: 0 }}>
+              {error}
+            </p>
+          )}
+          <button type="button" className="button filled block pressable" onClick={() => save()} disabled={pending}>
+            {pending ? 'Envoi…' : count > 1 ? `Ajouter ${count} séances` : 'Ajouter'}
+          </button>
+          <button type="button" className="pressable" onClick={() => save(true)} disabled={pending} style={{ color: 'var(--tint)', fontWeight: 600, minHeight: 44 }}>
+            Enregistrer et en ajouter une autre
+          </button>
+        </>
       }
     >
+      <p className="footnote secondary" style={{ margin: '0 4px 12px' }}>
+        {athleteName && (
+          <>
+            Pour <b style={{ color: 'var(--label)' }}>{athleteName}</b> ·{' '}
+          </>
+        )}
+        <span>{dayjs(date).format('dddd D MMMM')}</span> ·{' '}
+        <button type="button" aria-expanded={pickingDay} onClick={() => setPickingDay((v) => !v)} style={{ color: 'var(--tint)', fontSize: 'inherit', minHeight: 32 }}>
+          {pickingDay ? 'fermer' : 'changer'}
+        </button>
+      </p>
+      {pickingDay && (
+        <div style={{ marginBottom: 12 }}>
+          <DayPicker weekStart={weekStart} value={date} onChange={setDate} />
+        </div>
+      )}
+      <h3 className="section-header" style={{ marginTop: 0 }}>Type</h3>
       <EntryTypePicker value={choice} onChange={pick} choices={NEW_CHOICES.filter((c) => allowRest || c !== 'rest')} />
       <div className="group" style={{ marginTop: 12 }}>
-        <input className="field" aria-label="Nom" placeholder={choice === 'rest' ? 'Repos' : choice === 'meeting' ? 'Ex. Bilan du bloc' : 'Nom'} value={name} onChange={(e) => setName(e.target.value)} maxLength={120} />
+        <label className="cell picker-row">
+          <span>Nom</span>
+          <input
+            className="field"
+            aria-label="Nom"
+            placeholder={choice === 'rest' ? 'Repos' : 'obligatoire'}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={120}
+            style={{ flex: 1, minWidth: 0, padding: 0, textAlign: 'right', color: 'var(--label-2)' }}
+          />
+        </label>
+        {choice !== 'rest' && <TimeRow value={time} onChange={setTime} />}
+        {free && <DurationRow minutes={minutes} onMinutes={setMinutes} />}
       </div>
-      {choice !== 'rest' && <TimeField value={time} onChange={setTime} />}
 
       {sport && isEndurance(sport) && (
         <>
@@ -495,7 +551,7 @@ export function NewEventSheet({
       )}
 
       {sport && !isEndurance(sport) && (
-        <FreeSessionFields minutes={minutes} onMinutes={setMinutes} effort={effort} onEffort={setEffort} instructions={description} onInstructions={setDescription} />
+        <FreeSessionFields minutes={minutes} onMinutes={setMinutes} effort={effort} onEffort={setEffort} instructions={description} onInstructions={setDescription} showDuration={false} />
       )}
 
       {choice === 'meeting' && (
@@ -546,25 +602,6 @@ export function NewEventSheet({
         </div>
       )}
 
-      <h3 className="section-header">Date</h3>
-      <DayPicker weekStart={weekStart} value={date} onChange={setDate} />
-
-      <div className="group" style={{ marginTop: 20 }}>
-        <button type="button" className="cell" onClick={() => save(true)} disabled={create.isPending} style={{ color: 'var(--tint)', justifyContent: 'center', fontWeight: 600 }}>
-          Enregistrer et en ajouter une autre
-        </button>
-      </div>
-      {added && (
-        <p role="status" className="footnote" style={{ color: 'var(--green)', margin: '8px 4px 0' }}>
-          {added.includes('↻') ? added : `« ${added} » ajoutée le ${dayjs(date).format('D MMMM')}. Ajoute la suivante.`}
-        </p>
-      )}
-
-      {error && (
-        <p role="alert" className="footnote" style={{ color: 'var(--red)', margin: '12px 4px 0' }}>
-          {error}
-        </p>
-      )}
     </Sheet>
   );
 }
