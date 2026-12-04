@@ -458,7 +458,7 @@ export function WorkoutComposer({
           </div>
         </>
       )}
-      {inline && <p className="section-footer">Attribuer, programmer ou répéter s’ouvre ici. Échap pour fermer.</p>}
+      {inline && <p className="section-footer">« Attribuer… » s’ouvre ici, à la place de la séance. Échap pour fermer.</p>}
       </aside>
       </div>
 

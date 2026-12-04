@@ -1564,3 +1564,15 @@ html[data-nav='tab']::view-transition-old(root) { animation: 120ms ease-out both
     animation: fade-in 150ms ease-out;
   }
 }
+
+/* iPad (grand écran tactile) : les commandes denses de l'ordinateur reprennent 44 px. */
+@media (min-width: 1024px) and (pointer: coarse) {
+  .button.compact,
+  .wide-lib-item {
+    min-height: 44px;
+  }
+  .sheet-inline-close {
+    width: 44px;
+    height: 44px;
+  }
+}
