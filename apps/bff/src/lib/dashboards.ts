@@ -228,7 +228,8 @@ export const MAX_STREAM_POINTS = 400;
 
 /**
  * Réduit les streams (un point par seconde, ~10 000 pour 3 h) à quelques
- * centaines de points, en moyennant chaque paquet. Les trous (null) restent
+ * centaines de points, en moyennant chaque paquet : puissance, cardio,
+ * cadence, vitesse et altitude (graphes séparés). Les trous (null) restent
  * des trous ; un stream absent ou vide devient null.
  */
 export function downsampleStreams(streams: IntervalsStream[], maxPoints = MAX_STREAM_POINTS): ActivityStreams {
@@ -236,7 +237,8 @@ export function downsampleStreams(streams: IntervalsStream[], maxPoints = MAX_ST
   const time = get('time') ?? [];
   const n = time.length;
   const step = Math.max(1, Math.ceil(n / maxPoints));
-  const reduce = (data: Array<number | null> | null) => {
+  const reduce = (data: Array<number | null> | null, digits = 0) => {
+    const f = 10 ** digits;
     if (!data || data.every((v) => v == null)) return null;
     const out: Array<number | null> = [];
     for (let i = 0; i < n; i += step) {
@@ -249,13 +251,21 @@ export function downsampleStreams(streams: IntervalsStream[], maxPoints = MAX_ST
           count++;
         }
       }
-      out.push(count ? Math.round(sum / count) : null);
+      out.push(count ? Math.round((sum / count) * f) / f : null);
     }
     return out;
   };
   const times: number[] = [];
   for (let i = 0; i < n; i += step) times.push(Number(time[i] ?? i));
-  return { step, time: times, watts: reduce(get('watts')), heartrate: reduce(get('heartrate')) };
+  return {
+    step,
+    time: times,
+    watts: reduce(get('watts')),
+    heartrate: reduce(get('heartrate')),
+    cadence: reduce(get('cadence')),
+    velocity: reduce(get('velocity_smooth'), 2),
+    altitude: reduce(get('altitude'), 1),
+  };
 }
 
 export interface IntervalView {

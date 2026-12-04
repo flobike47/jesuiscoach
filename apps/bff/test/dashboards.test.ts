@@ -116,7 +116,20 @@ describe('downsampleStreams', () => {
   });
 
   it('une sortie sans streams donne des courbes vides', () => {
-    expect(downsampleStreams([])).toEqual({ step: 1, time: [], watts: null, heartrate: null });
+    expect(downsampleStreams([])).toEqual({ step: 1, time: [], watts: null, heartrate: null, cadence: null, velocity: null, altitude: null });
+  });
+
+  it('garde cadence, vitesse (2 décimales) et altitude (1 décimale) pour les graphes séparés', () => {
+    const s = downsampleStreams(
+      [
+        { type: 'time', data: [0, 1, 2, 3] },
+        { type: 'cadence', data: [90, 92, 88, 86] },
+        { type: 'velocity_smooth', data: [8.123, 8.456, 3.001, 3.002] },
+        { type: 'altitude', data: [100.04, 100.08, 101.2, 101.4] },
+      ],
+      2,
+    );
+    expect(s).toMatchObject({ step: 2, cadence: [91, 87], velocity: [8.29, 3], altitude: [100.1, 101.3], watts: null });
   });
 });
 

@@ -16,7 +16,7 @@ vi.mock('../src/sources.js', async (orig) => ({
     athlete: async (id) => ({ id }),
     powerCurves: async () => ({ list: [] }),
     activity: async (_id, activityId) => ({ id: activityId, start_date_local: '2026-11-24T09:00:00', icu_athlete_id: state.owner }),
-    streams: async () => ({ step: 1, time: [], watts: null, heartrate: null }),
+    streams: async () => ({ step: 1, time: [], watts: null, heartrate: null, cadence: null, velocity: null, altitude: null }),
   }),
 }));
 

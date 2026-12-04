@@ -423,10 +423,21 @@ export class DemoSource {
     }));
     // Hors vélo (course, natation, renfo), pas de capteur de puissance en démo : cardio seulement.
     const ride = sportOf(activity.type) === 'Ride';
+    // Relief en vagues, vitesse qui suit l'effort (et baisse en montée), cadence régulière.
+    const altitude = Array.from({ length: n }, (_, i) => Math.round((120 + 60 * Math.sin((i / n) * Math.PI * 3) + 25 * Math.sin((i / n) * Math.PI * 11)) * 10) / 10);
+    const meanSpeed = activity.distance && activity.moving_time ? activity.distance / activity.moving_time : ride ? 8 : 3;
+    const velocity = watts.map((w, i) => {
+      const climb = i > 0 ? (altitude[i] - altitude[i - 1]) / STEP : 0;
+      return Math.max(0.5, Math.round(meanSpeed * (0.85 + 0.25 * (w / ftp) - climb * 0.6) * 100) / 100);
+    });
+    const cadence = Array.from({ length: n }, (_, i) => Math.round((ride ? 87 : 174) + 3 * Math.sin(i / 9)));
     const streams: IntervalsStream[] = [
       { type: 'time', data: Array.from({ length: n }, (_, i) => i * STEP) },
       ...(ride ? [{ type: 'watts', data: watts }] : []),
       { type: 'heartrate', data: heartrate },
+      { type: 'cadence', data: cadence },
+      { type: 'velocity_smooth', data: velocity },
+      { type: 'altitude', data: altitude },
     ];
     if (!ride) {
       const speed = activity.distance && activity.moving_time ? activity.distance / activity.moving_time : null;
@@ -459,11 +470,9 @@ export class DemoSource {
     };
   }
 
-  /** Streams complets (un point toutes les 5 s en démo, avec cadence). */
+  /** Streams complets (un point toutes les 5 s en démo). */
   async rawStreams(id: string, activityId: string): Promise<IntervalsStream[]> {
-    const { streams, ride } = this.demoRide(id, activityId);
-    const n = streams[0]?.data?.length ?? 0;
-    return ride ? [...streams, { type: 'cadence', data: Array.from({ length: n }, (_, i) => 85 + (i % 7)) }] : streams;
+    return this.demoRide(id, activityId).streams;
   }
 
   async streams(id: string, activityId: string): Promise<ActivityStreams> {

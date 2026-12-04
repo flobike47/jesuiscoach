@@ -206,6 +206,12 @@ export interface ActivityStreams {
   time: number[];
   watts: Array<number | null> | null;
   heartrate: Array<number | null> | null;
+  /** Cadence (rpm ou pas/min). */
+  cadence: Array<number | null> | null;
+  /** Vitesse en m/s (2 décimales). */
+  velocity: Array<number | null> | null;
+  /** Altitude en m (1 décimale). */
+  altitude: Array<number | null> | null;
 }
 
 export interface IntervalsPowerModel {
