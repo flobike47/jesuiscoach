@@ -95,7 +95,8 @@ function cachedSource(athleteId: string, client: IntervalsClient): AthleteSource
     rawStreams: (_id, activityId) => client.rawStreams(activityId),
     activity: (_id, activityId) => cachedJson(k('activity', activityId), TTL.activity, () => client.activity(activityId)),
     // Seule la version réduite est gardée (quelques Ko au lieu de centaines).
-    streams: (_id, activityId) => cachedJson(k('streams', activityId), TTL.streams, async () => downsampleStreams(await client.streams(activityId))),
+    // « streams2 » : cadence, vitesse et altitude en plus (les entrées « streams » n'ont que puissance et cardio).
+    streams: (_id, activityId) => cachedJson(k('streams2', activityId), TTL.streams, async () => downsampleStreams(await client.streams(activityId))),
     powerCurves: (id) => cachedJson(k('powercurves'), TTL.powerCurve, () => client.powerCurves(id)),
     folders: (id) => cachedJson(k('folders'), TTL.library, () => client.folders(id)),
     // Une écriture rend obsolète la copie en cache (profil, forme du jour) : on la vide après succès.

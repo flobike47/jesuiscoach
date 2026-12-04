@@ -34,7 +34,7 @@ vi.mock('../src/sources.js', async (orig) => ({
     activities: async () => state.rides,
     events: async () => [],
     activity: async (id, activityId) => ({ ...RIDE, id: activityId, icu_athlete_id: id, icu_intervals: [] }),
-    streams: async () => ({ step: 1, time: [], watts: null, heartrate: null }),
+    streams: async () => ({ step: 1, time: [], watts: null, heartrate: null, cadence: null, velocity: null, altitude: null }),
     powerCurves: async () => ({ list: [] }),
     rawStreams: async () => hourStreams(),
   }),

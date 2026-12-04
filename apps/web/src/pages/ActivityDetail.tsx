@@ -1,8 +1,7 @@
-import { useMemo } from 'react';
 import { useParams } from 'react-router-dom';
-import { Area, CartesianGrid, ComposedChart, Line, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import dayjs from 'dayjs';
 import { Cell, MetricGrid, Page, Placeholder, Section, SkeletonList } from '@/components/ios';
+import { ActivityCharts } from '@/components/activity/ActivityCharts';
 import { ZoneBar } from '@/components/common/ZoneBar';
 import { useActivityDetail } from '@/hooks/useCoach';
 import { useAthleteBack } from '@/hooks/useAthleteBack';
@@ -39,11 +38,6 @@ export default function ActivityDetail() {
 function Detail({ view }: { view: ActivityView }) {
   const a = view.activity;
   const { streams } = view;
-  const points = useMemo(
-    () => streams.time.map((t, i) => ({ t, watts: streams.watts?.[i] ?? null, hr: streams.heartrate?.[i] ?? null })),
-    [streams],
-  );
-  const hasCurves = Boolean(streams.watts || streams.heartrate) && points.length > 1;
 
   return (
     <>
@@ -52,53 +46,7 @@ function Detail({ view }: { view: ActivityView }) {
         <MetricGrid items={activityTiles(a)} />
       </div>
 
-      {hasCurves ? (
-        <div className="card">
-          <div className="caption secondary" style={{ marginBottom: 6 }}>
-            {streams.watts && streams.heartrate ? 'Puissance et cardio' : streams.watts ? 'Puissance' : 'Cardio'}
-          </div>
-          <div style={{ height: 190 }} role="img" aria-label="Puissance et fréquence cardiaque au fil de la sortie, intervalles surlignés">
-            <ResponsiveContainer>
-              <ComposedChart data={points} margin={{ top: 6, right: 0, bottom: 0, left: -14 }}>
-                <CartesianGrid vertical={false} stroke="var(--separator)" strokeDasharray="2 4" />
-                <XAxis
-                  dataKey="t"
-                  type="number"
-                  domain={['dataMin', 'dataMax']}
-                  tickFormatter={(t: number) => `${Math.floor(t / 3600)}:${String(Math.floor((t % 3600) / 60)).padStart(2, '0')}`}
-                  tick={{ fill: 'var(--label-2)', fontSize: 11 }}
-                  axisLine={false}
-                  tickLine={false}
-                  minTickGap={40}
-                />
-                {streams.watts && <YAxis yAxisId="w" tick={{ fill: 'var(--label-2)', fontSize: 11 }} axisLine={false} tickLine={false} width={40} />}
-                {streams.heartrate && (
-                  <YAxis yAxisId="hr" orientation="right" domain={['dataMin - 10', 'dataMax + 5']} hide={Boolean(streams.watts)} tick={{ fill: 'var(--label-2)', fontSize: 11 }} axisLine={false} tickLine={false} width={34} />
-                )}
-                {view.intervals.map((iv, i) => (
-                  <ReferenceArea key={i} x1={iv.start} x2={iv.end} yAxisId={streams.watts ? 'w' : 'hr'} fill="var(--yellow)" fillOpacity={0.18} ifOverflow="hidden" />
-                ))}
-                <Tooltip
-                  contentStyle={{ background: 'var(--cell-2)', border: 'none', borderRadius: 10, fontSize: 13 }}
-                  labelFormatter={(t: number) => formatClock(t)}
-                  formatter={(v: number, k: string) => (k === 'watts' ? [`${v} W`, 'Puissance'] : [`${v} bpm`, 'Cardio'])}
-                />
-                {streams.watts && (
-                  <Area yAxisId="w" type="monotone" dataKey="watts" stroke="var(--indigo)" strokeWidth={1.5} fill="var(--indigo)" fillOpacity={0.2} isAnimationActive={false} connectNulls={false} />
-                )}
-                {streams.heartrate && <Line yAxisId="hr" type="monotone" dataKey="hr" stroke="var(--red)" strokeWidth={1.5} dot={false} isAnimationActive={false} />}
-              </ComposedChart>
-            </ResponsiveContainer>
-          </div>
-          <div className="caption secondary" style={{ display: 'flex', gap: 14, justifyContent: 'center', marginTop: 6 }}>
-            {streams.watts && <Swatch color="var(--indigo)" label="Puissance" />}
-            {streams.heartrate && <Swatch color="var(--red)" label="Cardio" />}
-            {view.intervals.length > 0 && <Swatch color="var(--yellow)" label="Intervalles" block />}
-          </div>
-        </div>
-      ) : (
-        <p className="section-footer">Pas de courbe de puissance ni de cardio pour cette sortie.</p>
-      )}
+      <ActivityCharts streams={streams} intervals={view.intervals} type={a.type} />
 
       {(view.intervals.length > 0 || a.decoupling != null) && (
         <Section header="Intervalles" footer={a.decoupling != null ? 'Dérive cardio : hausse du cardio à puissance égale entre la 1re et la 2e moitié. Au-delà de 5 %, l’endurance est encore à construire.' : undefined}>
@@ -148,16 +96,5 @@ function ZoneRow({ label, seconds }: { label: string; seconds: number[] }) {
         )}
       </div>
     </div>
-  );
-}
-
-function Swatch({ color, label, block }: { color: string; label: string; block?: boolean }) {
-  return (
-    <span>
-      <span
-        style={{ display: 'inline-block', width: 10, height: block ? 10 : 3, borderRadius: 2, background: color, opacity: block ? 0.5 : 1, verticalAlign: 'middle', marginRight: 5 }}
-      />
-      {label}
-    </span>
   );
 }

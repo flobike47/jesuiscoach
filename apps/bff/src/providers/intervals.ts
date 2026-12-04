@@ -100,9 +100,13 @@ export class IntervalsClient {
     return (await this.http.get(`/activity/${encodeURIComponent(activityId)}`, { params: { intervals: true } })).data;
   }
 
-  /** Streams d'une sortie (un point par seconde) ; les types absents sont omis. */
+  /** Streams affichés d'une sortie (un point par seconde) ; les types absents sont omis. */
   async streams(activityId: string): Promise<IntervalsStream[]> {
-    return (await this.http.get(`/activity/${encodeURIComponent(activityId)}/streams.json`, { params: { types: 'time,watts,heartrate' } })).data ?? [];
+    return (
+      (await this.http.get(`/activity/${encodeURIComponent(activityId)}/streams.json`, {
+        params: { types: 'time,watts,heartrate,cadence,velocity_smooth,altitude' },
+      })).data ?? []
+    );
   }
 
   /**

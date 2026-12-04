@@ -200,6 +200,11 @@ export interface ActivityStreams {
   time: number[];
   watts: Array<number | null> | null;
   heartrate: Array<number | null> | null;
+  /** Absents des réponses en cache d'avant les graphes séparés. */
+  cadence?: Array<number | null> | null;
+  /** Vitesse en m/s. */
+  velocity?: Array<number | null> | null;
+  altitude?: Array<number | null> | null;
 }
 
 export interface IntervalView {
