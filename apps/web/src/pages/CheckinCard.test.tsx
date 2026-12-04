@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
+import '@testing-library/jest-dom/vitest';
 import { render, screen, cleanup } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter } from 'react-router-dom';
@@ -47,14 +48,11 @@ describe('CheckinCard', () => {
     cleanup();
   });
 
-  it('devrait garder la note repliée par défaut', () => {
-    const { container } = renderCheckin({ today: '2024-11-26', saved: null, hasActivity: true });
-
-    // Pas de textarea visible
-    const textareas = screen.queryAllByPlaceholderText(/Sommeil, douleur/);
-    expect(textareas.length).toBe(0);
-    // Lien « Ajouter un mot » visible
-    expect(container.textContent).toContain('Ajouter un mot');
+  it('après une sortie : le mot pour le coach est visible d’emblée, et le bouton d’envoi est plein (maquette E)', () => {
+    renderCheckin({ today: '2024-11-26', saved: null, hasActivity: true });
+    expect(screen.getByLabelText('Un mot pour ton coach')).toBeInTheDocument();
+    expect(screen.queryByText('Ajouter un mot')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Envoyer à ton coach' })).toHaveClass('button', 'filled');
     cleanup();
   });
 
