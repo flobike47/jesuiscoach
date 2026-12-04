@@ -10,7 +10,7 @@ const SYNC_FOOTER: Record<FeedbackSync, string> = {
   sent: 'Envoyé à ton coach. Ressenti et effort sont aussi sur ta sortie Intervals.icu.',
   pending: 'Envoyé à ton coach. Envoi à Intervals.icu en attente.',
   reconnect:
-    'Envoyé à ton coach. Pour l’ajouter aussi à ta sortie Intervals.icu, déconnecte-toi puis reconnecte-toi (Réglages) : l’app doit pouvoir modifier tes sorties.',
+    'Envoyé à ton coach. Pour l’ajouter aussi à ta sortie Intervals.icu, déconnecte-toi puis reconnecte-toi (Réglages) en cochant « Mise à jour des activités » sur l’écran d’Intervals.icu.',
   unsupported: 'Envoyé à ton coach. Sortie importée de Strava : Intervals.icu ne permet pas d’y ajouter ton ressenti.',
   failed: 'Envoyé à ton coach. Intervals.icu ne l’a pas pris : nouvel essai au prochain enregistrement.',
 };

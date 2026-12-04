@@ -346,6 +346,12 @@ export default function Workouts() {
               ))}
             </Section>
             {library.isError && <p className="section-footer">Bibliothèque Intervals.icu indisponible pour le moment.</p>}
+            {library.data?.needsReconnect && (
+              <p className="section-footer">
+                Pour retrouver ici tes séances Intervals.icu, déconnecte-toi puis reconnecte-toi (Réglages) en cochant « Bibliothèque » sur
+                l’écran d’Intervals.icu.
+              </p>
+            )}
           </div>
           {wide && (
             <div className="split-side">

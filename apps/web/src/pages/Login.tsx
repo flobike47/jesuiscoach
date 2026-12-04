@@ -79,6 +79,13 @@ export default function Login() {
             Se connecter avec Intervals.icu
           </button>
         )}
+        {status.data?.intervals && (
+          // Décochés par défaut chez Intervals.icu, et l'app ne peut pas les imposer.
+          <p className="caption secondary" style={{ margin: 0, textAlign: 'center' }}>
+            Sur l’écran d’Intervals.icu, coche aussi « Mise à jour des activités » (ton ressenti arrive sur tes sorties) et
+            « Bibliothèque » (tes séances enregistrées, côté coach).
+          </p>
+        )}
         {status.data?.demo && (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
             <button type="button" className="button tinted pressable" style={{ minHeight: 46, fontSize: 15 }} onClick={() => signInDemo('coach')}>

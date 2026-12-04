@@ -136,7 +136,8 @@ export const api = {
     get<CalendarRange>(`/athletes/${encodeURIComponent(id)}/calendar`, { from, to }),
   assignWorkout: (body: { athleteIds: string[]; date: string; name: string; description: string; sport: Sport }) =>
     post<AssignResult>('/workouts', body),
-  library: () => get<{ folders: LibraryFolder[] }>('/library'),
+  /** `needsReconnect` : droit « Bibliothèque » non accordé à la connexion. */
+  library: () => get<{ folders: LibraryFolder[]; needsReconnect?: boolean }>('/library'),
   savedWorkouts: () => get<{ workouts: SavedWorkout[] }>('/saved-workouts'),
   createSavedWorkout: (body: { name: string; sport: Sport; description: string }) => post<SavedWorkout>('/saved-workouts', body),
   updateSavedWorkout: (id: string, body: { name: string; sport: Sport; description: string }) =>

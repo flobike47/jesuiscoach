@@ -87,6 +87,16 @@ describe('échelle du ressenti', () => {
     expect(canWriteActivities('ACTIVITY:READ,CALENDAR:WRITE')).toBe(false);
     expect(canWriteActivities('')).toBe(false);
   });
+
+  it('droits accordés : WRITE vaut READ, scope inconnu (vide) tenté', async () => {
+    const { grants, mayUse } = await import('../src/lib/scopes.js');
+    expect(grants('LIBRARY:READ', 'LIBRARY', 'READ')).toBe(true);
+    expect(grants('LIBRARY:WRITE', 'LIBRARY', 'READ')).toBe(true);
+    expect(grants('LIBRARY:READ', 'LIBRARY', 'WRITE')).toBe(false);
+    expect(grants('ACTIVITY:READ,CALENDAR:WRITE', 'LIBRARY', 'READ')).toBe(false);
+    expect(mayUse('', 'LIBRARY', 'READ')).toBe(true);
+    expect(mayUse('ACTIVITY:READ', 'LIBRARY', 'READ')).toBe(false);
+  });
 });
 
 describe('ressenti par sortie (PUT /api/me/activities/:id/feedback)', () => {

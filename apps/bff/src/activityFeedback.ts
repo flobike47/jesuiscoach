@@ -17,6 +17,7 @@ import { enforceQuota, QuotaExceeded } from './ratelimit.js';
 import { demoSource, sourceFor, type AthleteSource } from './sources.js';
 import type { ActivityPatch, IntervalsActivity } from './types.js';
 import { ProviderError } from './providers/http.js';
+import { grants, mayUse } from './lib/scopes.js';
 import { NotFound } from './validation.js';
 
 /**
@@ -38,14 +39,11 @@ export function fromIcuFeel(feel: number | null | undefined): number | null {
 
 const validRpe = (rpe: number | null | undefined): number | null => (Number.isInteger(rpe) && (rpe as number) >= 1 && (rpe as number) <= 10 ? (rpe as number) : null);
 
-/** Le jeton permet-il de modifier une sortie ? (« ACTIVITY:WRITE », séparateur virgule ou espace) */
-export const canWriteActivities = (scope: string): boolean => scope.split(/[\s,]+/).includes('ACTIVITY:WRITE');
+/** Le jeton permet-il de modifier une sortie ? (« Mise à jour des activités », décoché par défaut chez Intervals.icu) */
+export const canWriteActivities = (scope: string): boolean => grants(scope, 'ACTIVITY', 'WRITE');
 
-/**
- * Faut-il tenter l'écriture ? Scope inconnu (vide, non renvoyé à la connexion) :
- * on essaie, et un refus 401/403 d'Intervals.icu demandera la reconnexion.
- */
-const mayWriteActivities = (scope: string): boolean => scope.trim() === '' || canWriteActivities(scope);
+/** Scope inconnu : on tente l'écriture, et un refus 401/403 d'Intervals.icu demandera la reconnexion. */
+const mayWriteActivities = (scope: string): boolean => mayUse(scope, 'ACTIVITY', 'WRITE');
 
 /**
  * Champs à écrire : un ressenti ou un effort vide n'efface pas celui saisi
