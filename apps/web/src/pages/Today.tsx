@@ -1,14 +1,16 @@
 import dayjs from 'dayjs';
 import { Link } from 'react-router-dom';
-import { Check, Circle, X, Moon } from 'lucide-react';
+import { Check, ChevronRight, Circle, X, Moon } from 'lucide-react';
 import { Page, Placeholder, Section, Cell, FormGauge, SkeletonList } from '@/components/ios';
 import { useMe, useSaveCheckin, useToday } from '@/hooks/useCoach';
 import { formatDuration, formatLoad, dayShort } from '@/lib/format';
 import { TodayWorkoutCard } from '@/components/workout/TodayCard';
 import { FeedbackForm } from '@/components/workout/FeedbackForm';
+import { WorkoutProfile } from '@/components/workout/StructureEditor';
+import { parseWorkout, workoutStats, type Sport } from '@/lib/workout';
 import { EntryIcon } from '@/components/calendar/SessionFields';
 import { byTime, eventTime, isEndurance, SESSION_SPORT_LABELS, sessionSportOf } from '@/lib/sessionType';
-import type { Checkin } from '@/types';
+import type { Checkin, PlannedEvent } from '@/types';
 
 /** « mardi 24 novembre » → « Mardi 24 novembre » (CSS capitalize mettrait une capitale à chaque mot). */
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -124,30 +126,7 @@ export default function Today() {
           {data.tomorrow.length > 0 && (
             <Section header="Demain">
               {data.tomorrow.map((w) => (
-                <div
-                  key={String(w.id ?? w.name)}
-                  className="cell"
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 12,
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'flex-end', gap: 1, height: 22, width: 56 }} aria-hidden="true">
-                    <span
-                      style={{
-                        flex: 1,
-                        height: 9,
-                        background: 'var(--gray)',
-                        borderRadius: '1.5px',
-                      }}
-                    />
-                  </div>
-                  <div style={{ flex: 1 }}>
-                    <div style={{ fontSize: 15 }}>{w.name ?? 'Séance'}</div>
-                    <div className="footnote secondary">charge – · durée –</div>
-                  </div>
-                </div>
+                <TomorrowRow key={String(w.id ?? w.name)} workout={w} />
               ))}
             </Section>
           )}
@@ -238,5 +217,33 @@ function WeekDay({ day, today }: { day: { date: string; planned: string[]; load:
         {dayShort(day.date)}
       </div>
     </div>
+  );
+}
+
+/**
+ * Une séance de demain : son profil en miniature, durée et charge estimées
+ * (quand la séance a des paliers), et un lien vers le calendrier.
+ */
+function TomorrowRow({ workout }: { workout: PlannedEvent }) {
+  const session = sessionSportOf(workout.type ?? 'Ride');
+  const sport: Sport = session === 'Run' || session === 'Swim' ? session : 'Ride';
+  const steps = parseWorkout(workout.description ?? '');
+  const stats = steps.length ? workoutStats(steps) : null;
+  const facts = stats?.complete ? `${formatDuration(stats.seconds)} · charge ${stats.load}` : null;
+  return (
+    <Link to="/plan" className="cell pressable" style={{ display: 'flex', alignItems: 'center', gap: 12, color: 'var(--label)' }}>
+      <div style={{ width: 56, flex: 'none' }} aria-hidden="true">
+        {steps.length > 0 ? (
+          <WorkoutProfile steps={steps} sport={sport} height={22} />
+        ) : (
+          <span style={{ display: 'block', height: 9, marginTop: 13, background: 'var(--gray)', borderRadius: 1.5 }} />
+        )}
+      </div>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontSize: 17 }}>{workout.name ?? 'Séance'}</div>
+        {facts && <div className="footnote secondary tabular-nums">{facts}</div>}
+      </div>
+      <ChevronRight size={18} color="var(--label-3)" aria-hidden />
+    </Link>
   );
 }
