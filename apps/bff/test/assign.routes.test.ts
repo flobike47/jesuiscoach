@@ -420,11 +420,13 @@ Retour au calme
     });
 
     it("propose des jours differents selon forme de chaque athlete", async () => {
+      // Fenêtre à venir, relative à aujourd'hui : un jour passé n'est jamais proposé.
+      const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
       const res = await app.inject({
         method: 'POST',
         url: '/api/assign/suggest',
         headers: COACH,
-        payload: { description: '- 60m 70%', sport: 'Ride', athleteIds: ['demo-0', 'demo-1'], from: '2026-11-28', to: '2026-12-02' },
+        payload: { description: '- 60m 70%', sport: 'Ride', athleteIds: ['demo-0', 'demo-1'], from: inDays(1), to: inDays(5) },
       });
       const body = res.json() as SuggestResponse;
       expect(body.suggestions.some((s) => s.date !== null)).toBe(true);
