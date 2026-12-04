@@ -36,7 +36,18 @@ type Step = 'workout' | 'assign';
  * 2. « Attribuer » : date, athlètes, avertissements, envoi
  */
 /** `inline` : dans la page (colonne de droite sur grand écran) plutôt qu'en feuille. */
-export function WorkoutComposer({ draft, onClose, inline = false }: { draft: Draft; onClose: () => void; inline?: boolean }) {
+/** `onSaved` : la séance vient d'être enregistrée (le parent la signale dans la liste) ; l'éditeur se ferme ensuite. */
+export function WorkoutComposer({
+  draft,
+  onClose,
+  onSaved,
+  inline = false,
+}: {
+  draft: Draft;
+  onClose: () => void;
+  onSaved?: (saved: { id: string; sport: Sport; updated: boolean }) => void;
+  inline?: boolean;
+}) {
   const team = useTeam();
   const assign = useSendWorkout();
   const save = useSaveWorkout();
@@ -44,7 +55,7 @@ export function WorkoutComposer({ draft, onClose, inline = false }: { draft: Dra
   const markUsed = useMarkUsed();
 
   const [step, setStep] = useState<Step>(draft.assign ? 'assign' : 'workout');
-  const [savedId, setSavedId] = useState(draft.savedId);
+  const savedId = draft.savedId;
   const [name, setName] = useState(draft.name);
   const [sport, setSport] = useState<Sport>(draft.sport);
   const [description, setDescription] = useState(draft.description);
@@ -139,8 +150,9 @@ export function WorkoutComposer({ draft, onClose, inline = false }: { draft: Dra
     if (invalid) return setMessage({ ok: false, text: invalid });
     try {
       const w = await save.mutateAsync({ id: savedId, name: name.trim(), sport, description: effectiveDescription });
-      setSavedId(w.id);
-      setMessage({ ok: true, text: savedId ? 'Modifications enregistrées.' : 'Séance enregistrée dans « Mes séances ».' });
+      // Enregistrer termine l'édition : l'éditeur se ferme, la liste montre la séance.
+      onSaved?.({ id: w.id, sport, updated: Boolean(savedId) });
+      onClose();
     } catch (e) {
       setMessage({ ok: false, text: (e as Error).message });
     }

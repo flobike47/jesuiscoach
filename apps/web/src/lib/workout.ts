@@ -162,6 +162,17 @@ export function approxSeconds(step: Step, sport: Sport): number {
   return (step.meters * perMeter * 100) / (step.target === 'pace' ? pct : 85);
 }
 
+/**
+ * Durée totale d'une séance, telle qu'affichée pendant la construction :
+ * exacte si tous les paliers sont en temps, sinon estimée (paliers en
+ * distance comptés avec `approxSeconds`, arrondie à la minute).
+ */
+export function totalDuration(steps: Step[], sport: Sport): { seconds: number; estimated: boolean } {
+  const estimated = steps.some((s) => !s.seconds && s.meters > 0);
+  const seconds = steps.reduce((sum, s) => sum + approxSeconds(s, sport), 0);
+  return { seconds: estimated ? Math.round(seconds / 60) * 60 : Math.round(seconds), estimated };
+}
+
 export interface WorkoutTemplate {
   name: string;
   description: string;

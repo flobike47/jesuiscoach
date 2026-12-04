@@ -101,6 +101,18 @@ describe('CalendarView : plusieurs types dans la journée', () => {
   });
 });
 
+describe('NewEventSheet : durée totale pendant la construction (retours testeurs)', () => {
+  it('affiche la durée totale et la Charge, recalculées à chaque modification', () => {
+    renderPage(<NewEventSheet athleteId="a1" weekStart={dayjs()} defaultDay={dayjs()} onClose={vi.fn()} />);
+    expect(screen.queryByText('Durée totale')).not.toBeInTheDocument();
+    fireEvent.pointerDown(screen.getByRole('tab', { name: 'Texte' }));
+    fireEvent.change(screen.getByLabelText('Structure de la séance'), { target: { value: '- 15m 60%\n- 30m 75%' } });
+    expect(screen.getByText('Durée totale').parentElement).toHaveTextContent(/45 min · Charge \d+/);
+    fireEvent.change(screen.getByLabelText('Structure de la séance'), { target: { value: '- 15m 60%\n- 1h 75%' } });
+    expect(screen.getByText('Durée totale').parentElement).toHaveTextContent(/1 h 15 · Charge \d+/);
+  });
+});
+
 describe('plusieurs séances par jour (retours testeurs)', () => {
   it('« Enregistrer et en ajouter une autre » garde la feuille ouverte, même jour, champs vidés', async () => {
     const onClose = vi.fn();

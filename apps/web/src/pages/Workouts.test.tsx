@@ -24,11 +24,12 @@ calendar.athletes = ['a', 'b'].map((id) => ({
   })),
 }));
 
+const savedList = vi.hoisted(() => ({ workouts: [] as unknown[] }));
 vi.mock('@/hooks/useCoach', () => ({
   useMe: () => ({ data: { role: 'coach', name: 'Coach' } }),
   useLibrary: () => ({ data: { folders: [] }, isError: false }),
   usePlans: () => ({ data: { plans: [] } }),
-  useSavedWorkouts: () => ({ data: { workouts: [] } }),
+  useSavedWorkouts: () => ({ data: { workouts: savedList.workouts } }),
   useToggleFavorite: () => ({ mutate: vi.fn() }),
 }));
 const series = vi.hoisted(() => ({ stop: vi.fn(async () => ({ removed: 3, errors: [] })) }));
@@ -45,9 +46,28 @@ vi.mock('@/hooks/useTeamPlanning', () => ({
 }));
 // La feuille de création est testée à part : on ne regarde ici que ce qu'elle reçoit.
 vi.mock('@/components/workout/WorkoutComposer', () => ({
-  WorkoutComposer: ({ draft, inline }: { draft: { name: string; assign?: boolean; athleteIds?: string[]; description: string }; inline?: boolean }) => (
+  WorkoutComposer: ({
+    draft,
+    inline,
+    onClose,
+    onSaved,
+  }: {
+    draft: { name: string; assign?: boolean; athleteIds?: string[]; description: string };
+    inline?: boolean;
+    onClose: () => void;
+    onSaved?: (w: { id: string; sport: string; updated: boolean }) => void;
+  }) => (
     <div role={inline ? 'region' : 'dialog'} aria-label={draft.name}>
       {draft.assign ? 'attribuer' : 'séance'} · {(draft.athleteIds ?? []).join(',')} · {draft.description}
+      <button
+        type="button"
+        onClick={() => {
+          onSaved?.({ id: 'w1', sport: 'Run', updated: false });
+          onClose();
+        }}
+      >
+        simuler l’enregistrement
+      </button>
     </div>
   ),
 }));
@@ -134,5 +154,23 @@ describe('Workouts sur grand écran (maquette Y)', () => {
     fireEvent.click(screen.getByRole('button', { name: /En une ligne/ }));
     expect(screen.getByRole('region', { name: 'Nouvelle séance' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('Enregistrer ferme l’éditeur et signale la séance dans la liste, sur son sport', () => {
+    screenSize.wide = true;
+    savedList.workouts = [{ id: 'w1', name: 'Fractionné 10×400', sport: 'Run', description: '- 10m 70% Pace', favorite: false, sentCount: 0 }];
+    render(
+      <MemoryRouter>
+        <Workouts />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /En une ligne/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'simuler l’enregistrement' }));
+    expect(screen.queryByRole('region', { name: 'Nouvelle séance' })).not.toBeInTheDocument();
+    expect(screen.getByText('Choisis une séance')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Course' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('Fractionné 10×400').closest('[data-saved-id]')).toHaveClass('just-saved');
+    expect(screen.getByRole('status')).toHaveTextContent('Séance enregistrée dans « Mes séances ».');
+    savedList.workouts = [];
   });
 });

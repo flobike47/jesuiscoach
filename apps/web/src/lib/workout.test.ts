@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseDistance, parseDuration, parseStep, parseWorkout, TEMPLATES, workoutStats, zoneColor } from './workout';
+import { parseDistance, parseDuration, parseStep, parseWorkout, TEMPLATES, totalDuration, workoutStats, zoneColor } from './workout';
 
 describe('parseDuration', () => {
   it.each([
@@ -87,5 +87,20 @@ describe('workoutStats', () => {
     expect(zoneColor(95, 'hr')).toBe('var(--yellow)');
     expect(zoneColor(85, 'hr')).toBe('var(--blue)');
     expect(zoneColor(110, 'pace')).toBe('var(--red)');
+  });
+});
+
+describe('totalDuration', () => {
+  it('donne la durée exacte quand tous les paliers sont en temps (répétitions comprises)', () => {
+    expect(totalDuration(parseWorkout('- 15m 60%\n\n3x\n- 10m 97%\n- 5m 55%\n\n- 10m 50%'), 'Ride')).toEqual({ seconds: 70 * 60, estimated: false });
+  });
+
+  it('estime à la minute près dès qu’un palier est en distance', () => {
+    // 10 min + 6 × 90 s + 6 × 400 m à 105 % de l’allure seuil (≈ 1 min 54 s chacun) ≈ 30 min
+    expect(totalDuration(parseWorkout('- 10m 70% Pace\n\n6x\n- 400mtr 105% Pace\n- 90s 60% Pace'), 'Run')).toEqual({ seconds: 30 * 60, estimated: true });
+  });
+
+  it('vaut 0 pour une séance vide', () => {
+    expect(totalDuration([], 'Ride')).toEqual({ seconds: 0, estimated: false });
   });
 });

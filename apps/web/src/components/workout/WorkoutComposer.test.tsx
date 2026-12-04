@@ -1,10 +1,10 @@
 import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { WorkoutComposer } from './WorkoutComposer';
 
+const mutation = vi.hoisted(() => ({ mutateAsync: vi.fn(), mutate: vi.fn(), isPending: false }));
 vi.mock('@/hooks/useCoach', () => {
-  const mutation = { mutateAsync: vi.fn(), mutate: vi.fn(), isPending: false };
   return {
     useTeam: () => ({
       data: {
@@ -100,5 +100,50 @@ describe('WorkoutComposer : éditeur de structure', () => {
     fireEvent.change(screen.getByLabelText('Structure de la séance'), { target: { value: '- 10m 70%\n- 15m 80%' } });
     expect(screen.getByLabelText('Structure de la séance')).toBe(area);
     expect(screen.getByRole('tab', { name: 'Texte' })).toHaveAttribute('aria-selected', 'true');
+  });
+});
+
+describe('WorkoutComposer › Enregistrer', () => {
+  afterEach(() => {
+    cleanup();
+    mutation.mutateAsync.mockReset();
+  });
+
+  it('enregistre puis ferme l’éditeur, en signalant la séance au parent', async () => {
+    mutation.mutateAsync.mockResolvedValue({ id: 'w1' });
+    const onClose = vi.fn();
+    const onSaved = vi.fn();
+    render(<WorkoutComposer draft={{ key: 'e', name: 'Seuil', description: '- 10m 97%', sport: 'Run' }} onClose={onClose} onSaved={onSaved} />);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Enregistrer' })[0]);
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(mutation.mutateAsync).toHaveBeenCalledWith({ id: undefined, name: 'Seuil', sport: 'Run', description: '- 10m 97%' });
+    expect(onSaved).toHaveBeenCalledWith({ id: 'w1', sport: 'Run', updated: false });
+  });
+
+  it('modifie une séance déjà enregistrée', async () => {
+    mutation.mutateAsync.mockResolvedValue({ id: 'w9' });
+    const onSaved = vi.fn();
+    render(<WorkoutComposer draft={{ key: 'm', name: 'Seuil', description: '- 10m 97%', sport: 'Ride', savedId: 'w9' }} onClose={() => {}} onSaved={onSaved} />);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Enregistrer' })[1]);
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith({ id: 'w9', sport: 'Ride', updated: true }));
+    expect(mutation.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ id: 'w9' }));
+  });
+
+  it('reste ouvert et affiche l’erreur si l’enregistrement échoue', async () => {
+    mutation.mutateAsync.mockRejectedValue(new Error('Serveur indisponible'));
+    const onClose = vi.fn();
+    render(<WorkoutComposer draft={{ key: 'x', name: 'Seuil', description: '- 10m 97%', sport: 'Ride' }} onClose={onClose} />);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Enregistrer' })[0]);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Serveur indisponible');
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('ne ferme pas une séance sans palier lisible', () => {
+    const onClose = vi.fn();
+    render(<WorkoutComposer draft={{ key: 'v', name: 'Vide', description: '', sport: 'Ride' }} onClose={onClose} />);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Enregistrer' })[0]);
+    expect(screen.getByRole('alert')).toHaveTextContent('aucun palier lisible');
+    expect(mutation.mutateAsync).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
   });
 });
