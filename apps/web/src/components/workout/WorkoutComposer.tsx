@@ -242,43 +242,45 @@ export function WorkoutComposer({
     }
   };
 
+  /** « Même jour » d'abord, comme la maquette ; « Meilleur jour » reste le choix par défaut. */
+  const placementSwitch = (
+    <Segmented<'smart' | 'same'>
+      label="Placement"
+      value={placement}
+      onChange={setPlacement}
+      options={[
+        { value: 'same', label: 'Même jour pour tous' },
+        { value: 'smart', label: 'Meilleur jour pour chacun' },
+      ]}
+    />
+  );
+
   if (step === 'assign') {
     return (
       <Sheet
         open
         inline={inline}
         onClose={onClose}
-        title="Attribuer"
-        action={
+        title={name.trim() || 'Attribuer'}
+        // Retour à la séance à gauche, nom de la séance au centre (maquette L).
+        leading={
           <button
             type="button"
             onClick={() => setStep('workout')}
-            disabled={false}
-            style={{ color: 'var(--tint)', fontWeight: 600, minHeight: 44, display: 'flex', alignItems: 'center', gap: 4 }}
+            style={{ color: 'var(--tint)', minHeight: 44, display: 'flex', alignItems: 'center', gap: 2, justifySelf: 'start' }}
           >
-            <ChevronLeft size={16} />
+            <ChevronLeft size={20} />
             Séance
           </button>
         }
       >
-        <div style={{ marginBottom: 12 }}>
-          <Segmented<'smart' | 'same'>
-            label="Placement"
-            value={placement}
-            onChange={setPlacement}
-            options={[
-              { value: 'smart', label: 'Meilleur jour pour chacun' },
-              { value: 'same', label: 'Même jour pour tous' },
-            ]}
-          />
-        </div>
-
         {placement === 'smart' ? (
-          <SmartAssign baseDescription={description} sport={sport} athletes={athletes} selected={selected} onSelected={setSelected} onSend={sendSmart} isPending={assign.isPending} />
+          <SmartAssign baseDescription={description} sport={sport} athletes={athletes} selected={selected} onSelected={setSelected} onSend={sendSmart} isPending={assign.isPending} modeSwitch={placementSwitch} />
         ) : (
           <>
-          <h3 className="section-header">Envoyer</h3>
-          <div className="group">
+          <h3 className="section-header">Quand</h3>
+          {placementSwitch}
+          <div className="group" style={{ marginTop: 12 }}>
             <DateRow title="Date" label="Date" value={date} onChange={setDate} required />
           </div>
           <AthletePicker athletes={athletes} selected={selected} onChange={setSelected} />
