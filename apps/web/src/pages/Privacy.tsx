@@ -48,7 +48,10 @@ export default function Privacy() {
               reste la source de ces données. L'application garde une copie de chaque sortie : son résumé et ses courbes seconde par seconde
               (puissance, fréquence cardiaque, cadence, vitesse, altitude, distance ; aucune position GPS). Cette copie est
               conservée tant que ton compte existe, puis effacée avec lui. Elle sert à calculer dans l'application la
-              puissance pondérée, l'intensité, la charge et la forme, à partir de ton profil. Les autres données lues sont
+              puissance pondérée, l'intensité, la charge et la forme, à partir de ton profil. Pour une sortie en
+              plusieurs tours, son fichier d'origine (.fit) est lu une fois pour en extraire les tours (durée,
+              distance, puissance, cardio, cadence et vitesse moyennes de chacun), gardés avec la sortie ; le
+              fichier lui-même, positions GPS comprises, n'est pas conservé. Les autres données lues sont
               en cache temporaire (de quelques minutes à 30 jours au plus), et l'identifiant des sorties déjà notifiées
               est gardé 30 jours.
             </>,
@@ -237,7 +240,10 @@ export default function Privacy() {
               source of this data. The app keeps
               a copy of each activity: its summary and its second-by-second curves (power, heart rate, cadence, speed,
               altitude, distance; no GPS position). This copy is kept as long as your account exists, then deleted with it.
-              It is used to compute, in the app and from your profile, the weighted power, intensity, load and form. Other
+              It is used to compute, in the app and from your profile, the weighted power, intensity, load and form.
+              For an activity with several laps, its original file (.fit) is read once to extract the laps
+              (duration, distance and average power, heart rate, cadence and speed of each), kept with the activity;
+              the file itself, GPS positions included, is not kept. Other
               data read is kept in temporary cache (from a few minutes up to 30 days), and the IDs of activities already
               notified are kept for 30 days.
             </>,
