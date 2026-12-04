@@ -7,8 +7,8 @@ import { H2, LegalDivider, LegalPage, List, Mail, OWNER, P, SITE } from '@/compo
  * réellement : à mettre à jour (avec la date) dès qu'un traitement change.
  */
 
-const UPDATED_FR = '2 décembre 2026';
-const UPDATED_EN = 'December 2, 2026';
+const UPDATED_FR = '4 décembre 2026';
+const UPDATED_EN = 'December 4, 2026';
 
 export default function Privacy() {
   return (
@@ -38,8 +38,9 @@ export default function Privacy() {
             </>,
             <>
               <strong>Jeton d'accès Intervals.icu</strong> : chiffré (AES-256-GCM) avant d'être stocké, jamais affiché ni
-              journalisé. Il sert uniquement à lire tes sorties, ta forme et ton calendrier, et à ajouter ou modifier les
-              séances prévues par ton coach.
+              journalisé. Il sert uniquement à lire tes sorties, ta forme et ton calendrier, à ajouter ou modifier les
+              séances prévues par ton coach, à envoyer les valeurs de ta fiche profil qui ont un équivalent dans
+              Intervals.icu, et à ajouter ton ressenti et ton effort perçu à tes sorties.
             </>,
             <>
               <strong>Données d'entraînement lues sur Intervals.icu</strong> : sorties (date, durée, distance, puissance,
@@ -60,8 +61,10 @@ export default function Privacy() {
               Intervals.icu (un débriefing comme une note). La durée et l'effort visés restent dans l'app, comme les objectifs.
             </>,
             <>
-              <strong>Ressenti saisi dans l'app</strong> : humeur, effort perçu et note libre, conservés jusqu'à la
-              suppression du compte.
+              <strong>Ressentis saisis dans l'app</strong> : celui du jour et, si tu le donnes, celui de chaque sortie
+              (humeur, effort perçu, note libre), conservés jusqu'à la suppression du compte. Le ressenti et l'effort perçu
+              d'une sortie sont aussi ajoutés à cette sortie dans Intervals.icu ; la note reste dans l'app. Un ressenti déjà
+              saisi sur la sortie dans Intervals.icu (ou depuis ta montre) est repris tel quel.
             </>,
             <>
               <strong>Profil</strong> : date de naissance, sexe, taille, poids, valeurs physiologiques (FTP, fréquence
@@ -110,8 +113,8 @@ export default function Privacy() {
         />
         <P>
           Aucun mot de passe n'est demandé ni stocké : la connexion passe par Intervals.icu. Aucun cookie n'est utilisé ;
-          l'app garde seulement ton jeton de session et tes préférences d'affichage (thème, aide à l'installation masquée)
-          dans le stockage local de ton navigateur.
+          l'app garde seulement ton jeton de session et tes préférences d'affichage (thème, affichage des courbes, aide à
+          l'installation masquée) dans le stockage local de ton navigateur.
         </P>
 
         <H2>Finalités et base légale</H2>
@@ -184,7 +187,8 @@ export default function Privacy() {
           objectifs dans l'app, tes ressentis, ta fiche profil (identité, physiologie, disponibilités, matériel, exceptions,
           blessures), ta connexion Wahoo, tes abonnements aux notifications, tes acceptations des conditions et tes
           accords, et coupe l'accès de l'app à Intervals.icu.
-          Ce qui a déjà été envoyé à Intervals.icu (séances, valeurs de profil) y reste selon ses propres règles. Les
+          Ce qui a déjà été envoyé à Intervals.icu (séances, valeurs de profil, ressentis des sorties) y reste selon ses
+          propres règles. Les
           sauvegardes, conservées 14 jours, disparaissent ensuite d'elles-mêmes.
         </P>
         <P>
@@ -223,8 +227,9 @@ export default function Privacy() {
             </>,
             <>
               <strong>Intervals.icu access token</strong>: encrypted (AES-256-GCM) before storage, never displayed or
-              logged. Used only to read your activities, fitness and calendar, and to add or update workouts planned by your
-              coach.
+              logged. Used only to read your activities, fitness and calendar, to add or update workouts planned by your
+              coach, to send the profile values that have an Intervals.icu equivalent, and to add your feeling and perceived
+              effort to your activities.
             </>,
             <>
               <strong>Training data read from Intervals.icu</strong>: activities (date, duration, distance, power, heart
@@ -245,8 +250,10 @@ export default function Privacy() {
               and effort stay in the app, as do goals.
             </>,
             <>
-              <strong>Check-ins entered in the app</strong>: mood, perceived effort and free-text note, kept until account
-              deletion.
+              <strong>Check-ins entered in the app</strong>: the daily one and, if you give it, one per activity (mood,
+              perceived effort, free-text note), kept until account deletion. An activity's feeling and perceived effort are
+              also added to that activity in Intervals.icu; the note stays in the app. A feeling already entered on the
+              activity in Intervals.icu (or from your watch) is shown as is.
             </>,
             <>
               <strong>Profile</strong>: date of birth, sex, height, weight, physiological values (FTP, maximum, resting and
@@ -294,7 +301,8 @@ export default function Privacy() {
         />
         <P>
           No password is requested or stored: sign-in goes through Intervals.icu. No cookies are used; the app only keeps
-          your session token and display preferences (theme, dismissed install hint) in your browser's local storage.
+          your session token and display preferences (theme, chart layout, dismissed install hint) in your browser's local
+          storage.
         </P>
 
         <H2>Purposes and legal basis</H2>
@@ -362,7 +370,7 @@ export default function Privacy() {
           this removes your account, token, the copy of your rides, your calendar and goals in the app, check-ins, profile
           sheet (identity, physiology, availability, equipment, exceptions, injuries), Wahoo connection, notification
           subscriptions, terms acceptances and consents, and revokes the app's access to Intervals.icu. What was already sent to Intervals.icu (workouts,
-          profile values) stays there under its own rules. Backups, kept 14 days, then expire on their own.
+          profile values, activity feelings) stays there under its own rules. Backups, kept 14 days, then expire on their own.
         </P>
         <P>
           You can also revoke access at any time from Intervals.icu (Settings → Apps): the app can then no longer read or
