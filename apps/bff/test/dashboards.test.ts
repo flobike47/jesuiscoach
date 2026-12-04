@@ -154,7 +154,7 @@ describe('activityView', () => {
     );
     expect(v.activity).toMatchObject({ intensity: 0.9, weightedWatts: 221, elevation: 521 });
     expect(v.intervals).toEqual([
-      { label: 'Intervalle 1', start: 400, end: 1000, duration: 600, watts: 252, weightedWatts: null, heartrate: 162, cadence: null, speed: null, zone: 4 },
+      { label: 'Intervalle 1', kind: 'work', rep: null, set: null, start: 400, end: 1000, duration: 600, watts: 252, weightedWatts: null, heartrate: 162, cadence: null, speed: null, zone: 4 },
     ]);
     expect(v.powerZones).toEqual([0, 1200, 0, 0, 0, 0, 0]);
     expect(v.hrZones).toBeNull();

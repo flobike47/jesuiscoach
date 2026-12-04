@@ -6,10 +6,10 @@ import { ActivityFeedbackSection } from '@/components/activity/ActivityFeedbackS
 import { ZoneBar } from '@/components/common/ZoneBar';
 import { useActivityDetail, useMe } from '@/hooks/useCoach';
 import { useAthleteBack } from '@/hooks/useAthleteBack';
-import { activityTiles, intervalFigures } from '@/lib/activityMetrics';
+import { activityTiles, intervalFigures, isWork } from '@/lib/activityMetrics';
 import { formatClock, formatHours } from '@/lib/format';
 import { ZONE_COLORS } from '@/theme';
-import type { ActivityView } from '@/types';
+import type { ActivityView, IntervalView } from '@/types';
 
 /** Détail d'une sortie : chiffres clés, courbes, ressenti, intervalles, zones. */
 export default function ActivityDetail() {
@@ -40,6 +40,7 @@ function Detail({ view, athleteId }: { view: ActivityView; athleteId: string }) 
   const a = view.activity;
   const { streams } = view;
   const { data: me } = useMe();
+  const fromLaps = view.intervalsSource === 'laps';
 
   return (
     <>
@@ -48,7 +49,7 @@ function Detail({ view, athleteId }: { view: ActivityView; athleteId: string }) 
         <MetricGrid items={activityTiles(a)} />
       </div>
 
-      <ActivityCharts streams={streams} intervals={view.intervals} type={a.type} />
+      <ActivityCharts streams={streams} intervals={view.intervals.filter(isWork)} type={a.type} />
 
       {/* Ressenti : modifiable sur ses propres sorties, en lecture pour le coach. */}
       {me && (
@@ -62,16 +63,28 @@ function Detail({ view, athleteId }: { view: ActivityView; athleteId: string }) 
       )}
 
       {(view.intervals.length > 0 || a.decoupling != null) && (
-        <Section header="Intervalles" footer={a.decoupling != null ? 'Dérive cardio : hausse du cardio à puissance égale entre la 1re et la 2e moitié. Au-delà de 5 %, l’endurance est encore à construire.' : undefined}>
-          {view.intervals.map((iv, i) => (
-            <Cell
-              key={i}
-              title={<span className="tabular-nums">{`${i + 1} · ${formatClock(iv.duration)}`}</span>}
-              detail={
-                <span className="tabular-nums">{intervalFigures(iv, a.type)}</span>
-              }
-            />
-          ))}
+        <Section
+          header={fromLaps ? 'Séries' : 'Intervalles'}
+          footer={
+            [
+              fromLaps ? 'Tours enregistrés par le compteur pendant la séance.' : null,
+              a.decoupling != null ? 'Dérive cardio : hausse du cardio à puissance égale entre la 1re et la 2e moitié. Au-delà de 5 %, l’endurance est encore à construire.' : null,
+            ]
+              .filter(Boolean)
+              .join(' ') || undefined
+          }
+        >
+          {view.intervals.map((iv, i) =>
+            fromLaps ? (
+              <LapRows key={i} iv={iv} type={a.type} />
+            ) : (
+              <Cell
+                key={i}
+                title={<span className="tabular-nums">{`${i + 1} · ${formatClock(iv.duration)}`}</span>}
+                detail={<span className="tabular-nums">{intervalFigures(iv, a.type)}</span>}
+              />
+            ),
+          )}
           {a.decoupling != null && (
             <Cell
               title={<span className="secondary">Dérive cardio</span>}
@@ -109,5 +122,28 @@ function ZoneRow({ label, seconds }: { label: string; seconds: number[] }) {
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * Un tour de la séance : effort en gras (numéroté dans sa série), récupération,
+ * échauffement et retour au calme en retrait. Une série répétée est annoncée
+ * avant son premier tour (« 3 × (1:00 / 1:00) »).
+ */
+function LapRows({ iv, type }: { iv: IntervalView; type: string | null }) {
+  const work = isWork(iv);
+  const name = work && iv.rep ? `${iv.label} ${iv.rep}` : iv.label;
+  return (
+    <>
+      {iv.set && <Cell title={<span className="headline tabular-nums">{iv.set}</span>} />}
+      <Cell
+        title={
+          <span className="tabular-nums" style={work ? { fontWeight: 600 } : { color: 'var(--label-2)' }}>
+            {`${name} · ${formatClock(iv.duration)}`}
+          </span>
+        }
+        detail={<span className="tabular-nums">{intervalFigures(iv, type)}</span>}
+      />
+    </>
   );
 }

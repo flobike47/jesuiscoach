@@ -50,3 +50,16 @@ describe('copie des sorties en mode démo (mémoire)', () => {
     expect(v.streams.time.length).toBeGreaterThan(0);
   });
 });
+
+describe('séries d’une sortie démo', () => {
+  it('lues dans les tours de son fichier d’origine (échauffement, efforts, récupérations)', async () => {
+    const res = await get('/api/athletes/demo-8/activities/demo-8-2');
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.intervalsSource).toBe('laps');
+    const kinds = body.intervals.map((iv: { kind: string }) => iv.kind);
+    expect(kinds[0]).toBe('warmup');
+    expect(kinds.at(-1)).toBe('cooldown');
+    expect(kinds.filter((k: string) => k === 'work').length).toBeGreaterThanOrEqual(2);
+  });
+});

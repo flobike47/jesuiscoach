@@ -1,5 +1,8 @@
 import { ftpOf, isoDay } from './summary.js';
 import { sportOf, type Sport } from './sport.js';
+import type { FitLap } from './fit.js';
+import { workoutLaps, type LapKind, type WorkoutLap } from './laps.js';
+import { POWER_ZONE_UPPER } from './metrics.js';
 import type {
   ActivityStreams,
   IntervalsActivity,
@@ -270,6 +273,12 @@ export function downsampleStreams(streams: IntervalsStream[], maxPoints = MAX_ST
 
 export interface IntervalView {
   label: string;
+  /** Effort, récupération, échauffement, retour au calme (tours d'une séance) ; effort pour Intervals.icu. */
+  kind: LapKind;
+  /** Répétition dans une série (1, 2, 3…). */
+  rep: number | null;
+  /** Sur le premier tour d'une série : « 3 × (1:00 / 1:00) ». */
+  set: string | null;
   /** Début et fin, en secondes depuis le départ (même repère que `time`). */
   start: number;
   end: number;
@@ -307,6 +316,8 @@ export interface ActivityView {
     ftp: number | null;
   };
   streams: ActivityStreams;
+  /** D'où viennent les séries : tours du compteur, ou efforts détectés par Intervals.icu. */
+  intervalsSource: 'laps' | 'intervals';
   intervals: IntervalView[];
   powerZones: number[] | null;
   hrZones: number[] | null;
@@ -318,7 +329,43 @@ export function speedOf(speed: number | null | undefined, distance: number | nul
   return v != null && Number.isFinite(v) && v > 0 ? Math.round(v * 1000) / 1000 : null;
 }
 
-export function activityView(detail: IntervalsActivityDetail, streams: ActivityStreams): ActivityView {
+const LAP_LABELS: Record<LapKind, string> = { warmup: 'Échauffement', work: 'Effort', recovery: 'Récupération', cooldown: 'Retour au calme' };
+
+/** Zone de puissance d'un tour (Coggan, % FTP). */
+function powerZone(watts: number | null, ftp: number | null | undefined): number | null {
+  if (watts == null || !ftp) return null;
+  const pct = (watts * 100) / ftp;
+  const i = POWER_ZONE_UPPER.findIndex((upper) => pct <= upper);
+  return i < 0 ? POWER_ZONE_UPPER.length + 1 : i + 1;
+}
+
+/** Tours d'une séance → intervalles affichés (récupérations comprises), sur l'axe du temps des courbes. */
+function lapIntervals(laps: WorkoutLap[], ftp: number | null | undefined): IntervalView[] {
+  const r = (v: number | null) => (v == null ? null : Math.round(v));
+  return laps.map((l) => ({
+    label: LAP_LABELS[l.kind],
+    kind: l.kind,
+    rep: l.rep,
+    set: l.set,
+    start: l.start,
+    // Fin du tour pauses comprises (même axe que les courbes) ; durée affichée = temps chronométré.
+    end: l.start + l.elapsed,
+    duration: Math.round(l.timer),
+    watts: r(l.watts),
+    weightedWatts: null,
+    heartrate: r(l.heartrate),
+    cadence: r(l.cadence),
+    speed: l.speed,
+    zone: powerZone(l.watts, ftp),
+  }));
+}
+
+/**
+ * Détail d'une sortie. Séries : les tours du fichier d'origine quand ils
+ * décrivent la séance (`laps`), sinon les efforts détectés par Intervals.icu.
+ */
+export function activityView(detail: IntervalsActivityDetail, streams: ActivityStreams, laps: FitLap[] | null = null): ActivityView {
+  const series = laps ? workoutLaps(laps, detail.paired_event_id != null) : null;
   const timeAt = (index: number) => streams.time[Math.min(streams.time.length - 1, Math.floor(index / streams.step))] ?? 0;
   const work = (detail.icu_intervals ?? []).filter((iv) => iv.type === 'WORK');
   const r = (v: number | null | undefined) => (v == null ? null : Math.round(v));
@@ -343,8 +390,12 @@ export function activityView(detail: IntervalsActivityDetail, streams: ActivityS
       ftp: detail.icu_ftp ?? null,
     },
     streams,
-    intervals: work.map((iv, i) => ({
+    intervalsSource: series ? 'laps' : 'intervals',
+    intervals: series ? lapIntervals(series, detail.icu_ftp) : work.map((iv, i) => ({
       label: iv.label || `Intervalle ${i + 1}`,
+      kind: 'work' as const,
+      rep: null,
+      set: null,
       start: streams.time.length ? timeAt(iv.start_index) : 0,
       end: streams.time.length ? timeAt(iv.end_index) : 0,
       duration: iv.moving_time ?? iv.elapsed_time ?? 0,

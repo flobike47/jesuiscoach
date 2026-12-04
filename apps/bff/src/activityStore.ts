@@ -1,7 +1,8 @@
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { config } from './config.js';
 import * as repo from './db/activityRepo.js';
-import type { ActivityRecord, BestRecord, ComputedRecord, StreamsStatus, SummaryRecord } from './db/activityRepo.js';
+import type { ActivityRecord, BestRecord, ComputedRecord, LapsStatus, StreamsStatus, SummaryRecord } from './db/activityRepo.js';
+import type { FitLap } from './lib/fit.js';
 import { dbProfileStore } from './db/profileRepo.js';
 import { demoProfileStore } from './demoProfile.js';
 import { fitnessSeries, type FitnessDay } from './lib/fitness.js';
@@ -37,6 +38,9 @@ export interface ActivityBackend {
   loadStreams(id: string): Promise<RawSeries | null>;
   saveComputed(id: string, c: ComputedRecord, status: StreamsStatus): Promise<void>;
   bests(from: string, to: string): Promise<BestRecord[]>;
+  /** Tours lus dans le fichier d'origine ; null si la sortie n'est pas dans l'app. */
+  getLaps(id: string): Promise<{ status: LapsStatus; laps: FitLap[] | null } | null>;
+  saveLaps(id: string, status: LapsStatus, laps: FitLap[] | null): Promise<void>;
 }
 
 /** Magasin d'un athlète et accès à sa fiche (seuils). */
@@ -65,6 +69,8 @@ function dbBackend(userId: string): ActivityBackend {
     },
     saveComputed: (id, c, status) => repo.saveComputed(userId, id, c, status),
     bests: (from, to) => repo.bestsInWindow(userId, from, to),
+    getLaps: (id) => repo.getLaps(userId, id),
+    saveLaps: (id, status, laps) => repo.saveLaps(userId, id, status, laps),
   };
 }
 
@@ -74,6 +80,7 @@ interface MemoryAthlete {
   rows: Map<string, ActivityRecord>;
   series: Map<string, RawSeries>;
   bests: Map<string, Array<{ secs: number; watts: number }>>;
+  laps: Map<string, { status: LapsStatus; laps: FitLap[] | null }>;
 }
 
 const memory = new Map<string, MemoryAthlete>();
@@ -81,7 +88,7 @@ const memory = new Map<string, MemoryAthlete>();
 function memoryBackend(athleteId: string): ActivityBackend {
   let m = memory.get(athleteId);
   if (!m) {
-    m = { rows: new Map(), series: new Map(), bests: new Map() };
+    m = { rows: new Map(), series: new Map(), bests: new Map(), laps: new Map() };
     memory.set(athleteId, m);
   }
   const mem = m;
@@ -135,6 +142,13 @@ function memoryBackend(athleteId: string): ActivityBackend {
         for (const b of list) out.push({ activityId: id, name: r.name, startLocal: r.startLocal, secs: b.secs, watts: b.watts });
       }
       return out;
+    },
+    async getLaps(id) {
+      if (!mem.rows.has(id)) return null;
+      return mem.laps.get(id) ?? { status: 'missing', laps: null };
+    },
+    async saveLaps(id, status, laps) {
+      mem.laps.set(id, { status, laps });
     },
   };
 }

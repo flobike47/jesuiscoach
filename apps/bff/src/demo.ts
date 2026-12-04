@@ -1,6 +1,7 @@
 import { isoDay } from './lib/summary.js';
 import { intervalsTypeOf, sportOf } from './lib/sport.js';
 import type { ActivityFeedbackInput, ActivityFeedbackRow, CheckinRow } from './db/repo.js';
+import { demoFitFile, type DemoLap } from './demoFit.js';
 import { downsampleStreams } from './lib/dashboards.js';
 import type {
   ActivityStreams,
@@ -482,6 +483,7 @@ export class DemoSource {
         average_speed: activity.distance && activity.moving_time ? activity.distance / activity.moving_time : null,
         average_cadence: sportOf(activity.type) === 'Run' ? 84 : null,
         total_elevation_gain: sportOf(activity.type) === 'Run' ? Math.round(20 + r() * 150) : 0,
+        icu_lap_count: intervals.length ? intervals.length * 2 + 1 : 1,
         icu_intervals: intervals,
       };
     }
@@ -491,8 +493,49 @@ export class DemoSource {
       icu_average_watts: Math.round((activity.icu_weighted_avg_watts ?? 200) * 0.93),
       total_elevation_gain: Math.round(150 + r() * 900),
       decoupling: Math.round((1 + r() * 6) * 10) / 10,
+      icu_lap_count: intervals.length ? intervals.length * 2 + 1 : 1,
       icu_intervals: intervals,
     };
+  }
+
+  /**
+   * « Fichier d'origine » d'une sortie démo : ses tours (échauffement, efforts,
+   * récupérations, retour au calme), comme les écrirait un compteur en séance.
+   */
+  async originalFile(id: string, activityId: string): Promise<Uint8Array> {
+    const { activity, intervals, streams } = this.demoRide(id, activityId);
+    const series = (type: string) => streams.find((s) => s.type === type)?.data ?? [];
+    const time = series('time') as number[];
+    const step = time[1] ?? 1;
+    const avg = (type: string, from: number, to: number) => {
+      const xs = (series(type) as Array<number | null>).slice(from, to).filter((v): v is number => v != null);
+      return xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null;
+    };
+    const bounds: Array<[number, number, DemoLap['intensity'], number]> = [];
+    let at = 0;
+    intervals.forEach((iv, k) => {
+      bounds.push([at, iv.start_index, k === 0 ? 'warmup' : 'recovery', k === 0 ? 0 : 2]);
+      bounds.push([iv.start_index, iv.end_index, 'active', 1]);
+      at = iv.end_index;
+    });
+    bounds.push([at, time.length, intervals.length ? 'cooldown' : 'active', 3]);
+    const laps: DemoLap[] = bounds
+      .filter(([from, to]) => to > from)
+      .map(([from, to, intensity, stepIndex]) => {
+        const speed = avg('velocity_smooth', from, to) ?? 0;
+        return {
+          start: from * step,
+          secs: (to - from) * step,
+          distance: speed * (to - from) * step,
+          watts: avg('watts', from, to),
+          heartrate: avg('heartrate', from, to) ?? 0,
+          cadence: avg('cadence', from, to) ?? 0,
+          speed,
+          intensity,
+          step: stepIndex,
+        };
+      });
+    return demoFitFile(new Date(`${activity.start_date_local}Z`), laps);
   }
 
   /** Streams complets (un point toutes les 5 s en démo). */

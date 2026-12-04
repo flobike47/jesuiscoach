@@ -211,6 +211,12 @@ export interface ActivityStreams {
 
 export interface IntervalView {
   label: string;
+  /** Tours d'une séance : effort, récupération, échauffement, retour au calme. Intervals.icu : effort. */
+  kind?: 'warmup' | 'work' | 'recovery' | 'cooldown';
+  /** Répétition dans une série (1, 2, 3…). */
+  rep?: number | null;
+  /** Sur le premier tour d'une série : « 3 × (1:00 / 1:00) ». */
+  set?: string | null;
   start: number;
   end: number;
   duration: number;
@@ -246,6 +252,8 @@ export interface ActivityView {
     ftp: number | null;
   };
   streams: ActivityStreams;
+  /** Séries lues dans les tours du compteur, ou efforts détectés par Intervals.icu. */
+  intervalsSource?: 'laps' | 'intervals';
   intervals: IntervalView[];
   powerZones: number[] | null;
   hrZones: number[] | null;

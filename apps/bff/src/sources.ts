@@ -33,6 +33,8 @@ export interface AthleteSource {
   /** Phase D : streams complets d'une sortie, sans cache (stockés ensuite par l'app). */
   rawStreams(id: string, activityId: string): Promise<IntervalsStream[]>;
   activity(id: string, activityId: string): Promise<IntervalsActivityDetail>;
+  /** Fichier d'origine de la sortie, pour ses tours : jamais en cache (positions GPS). */
+  originalFile(id: string, activityId: string): Promise<Uint8Array>;
   /** Ressenti et effort sur la sortie (scope ACTIVITY:WRITE). */
   updateActivity(id: string, activityId: string, patch: ActivityPatch): Promise<void>;
   /** Streams déjà réduits pour l'affichage (lib/dashboards.ts). */
@@ -96,6 +98,7 @@ function cachedSource(athleteId: string, client: IntervalsClient): AthleteSource
     updateEvent: (id, eventId, patch) => client.updateEvent(id, eventId, patch),
     rawStreams: (_id, activityId) => client.rawStreams(activityId),
     activity: (_id, activityId) => cachedJson(k('activity', activityId), TTL.activity, () => client.activity(activityId)),
+    originalFile: (_id, activityId) => client.originalFile(activityId),
     updateActivity: async (_id, activityId, patch) => {
       await client.updateActivity(activityId, patch);
       await invalidateKeys(k('activity', activityId));

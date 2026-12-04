@@ -94,6 +94,8 @@ export interface IntervalsActivity {
   created?: string | null;
   /** Origine : 'STRAVA' = coquille vide non détaillée par l'API (et non modifiable). */
   source?: string | null;
+  /** Nombre de tours (laps) enregistrés par le compteur. */
+  icu_lap_count?: number | null;
   /** Ressenti saisi sur la sortie, échelle Intervals.icu (voir `activityFeedback.ts`). */
   feel?: number | null;
   /** Effort perçu saisi sur la sortie (1 → 10). */

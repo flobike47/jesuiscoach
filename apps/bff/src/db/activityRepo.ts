@@ -1,3 +1,4 @@
+import type { FitLap } from '../lib/fit.js';
 import type { LoadMethod } from '../lib/metrics.js';
 import { db } from './index.js';
 
@@ -226,6 +227,26 @@ export async function countActivitiesFrom(userId: string, from: string): Promise
     [userId, `${from}T00:00:00`],
   );
   return Number(rows[0]?.n ?? 0);
+}
+
+export type LapsStatus = 'missing' | 'stored' | 'none';
+
+/** Tours d'une sortie (migration 021) ; null si la sortie n'est pas dans l'app. */
+export async function getLaps(userId: string, id: string): Promise<{ status: LapsStatus; laps: FitLap[] | null } | null> {
+  const { rows } = await db().query<{ status: LapsStatus; laps: FitLap[] | null }>(
+    'select laps_status as status, laps from activities where user_id = $1 and id = $2',
+    [userId, id],
+  );
+  return rows[0] ?? null;
+}
+
+export async function saveLaps(userId: string, id: string, status: LapsStatus, laps: FitLap[] | null): Promise<void> {
+  await db().query('update activities set laps_status = $3, laps = $4, updated_at = now() where user_id = $1 and id = $2', [
+    userId,
+    id,
+    status,
+    laps ? JSON.stringify(laps) : null,
+  ]);
 }
 
 export async function setStreamsStatus(userId: string, id: string, status: StreamsStatus): Promise<void> {
