@@ -805,7 +805,7 @@ textarea.field {
   --wide-planner-width: min(1440px, calc(100vw - var(--sidebar-w, 0px) - 48px));
   position: relative;
   display: grid;
-  grid-template-columns: 280px minmax(0, 1fr);
+  grid-template-columns: clamp(210px, 22%, 280px) minmax(0, 1fr);
   gap: 20px;
   width: var(--wide-planner-width);
   margin-top: 16px;
@@ -818,28 +818,55 @@ textarea.field {
   position: sticky;
   top: calc(env(safe-area-inset-top, 0px) + 56px);
   max-height: calc(100dvh - var(--tabbar-h) - 80px);
+  overflow-x: hidden;
   overflow-y: auto;
 }
 .wide-shortcuts {
   display: grid;
-  gap: 3px;
-  margin: 12px 2px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: var(--fill);
+  gap: 4px;
+  margin: 0 2px;
   line-height: 1.4;
 }
-.wide-shortcuts b {
-  color: var(--label);
+.wide-lib-header {
+  margin: 16px 2px 6px;
 }
-.wide-lib-item {
+.wide-lib-list {
   display: grid;
   gap: 6px;
-  padding: 10px 12px;
-  border-radius: 12px;
+}
+/* Une ligne par séance (maquette X) : pastille de zone, nom, charge. */
+.wide-lib-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 6px 10px;
+  border-radius: 9px;
   background: var(--fill);
+  font-size: 14px;
   cursor: grab;
   touch-action: none;
+}
+.wide-lib-item:hover {
+  background: var(--fill-2);
+}
+.wide-lib-item:focus-visible {
+  outline: 2px solid var(--tint);
+  outline-offset: 1px;
+}
+.wide-lib-item .dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+}
+.wide-lib-item b {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
 }
 .wide-grid {
   display: grid;
@@ -917,6 +944,40 @@ textarea.field {
   color: var(--label-2);
   box-shadow: inset 0 0 0 1px var(--separator);
 }
+/* Vue semaine (maquette X) : cases hautes, pastilles en haut avec le type de séance. */
+.wide-grid--week {
+  container: planner / inline-size;
+}
+.wide-grid--week .wide-cell {
+  height: auto;
+  min-height: 62px;
+}
+.wide-ftp {
+  margin-left: auto;
+}
+/* Cases étroites (petit ordinateur, iPad) : la durée seule, et pas de FTP à côté du nom. */
+@container planner (max-width: 720px) {
+  .pill-kind,
+  .wide-ftp {
+    display: none;
+  }
+}
+.wide-grid--week .wide-cell.stack {
+  justify-content: flex-start;
+  align-items: stretch;
+  padding: 4px;
+}
+.wide-grid--week .wide-pill {
+  flex: none;
+  display: block;
+  min-height: 0;
+  padding: 3px 6px;
+  font-size: 11px;
+  line-height: 16px;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .wide-cell:focus-visible {
   outline: 2px solid var(--tint);
   outline-offset: 1px;
@@ -931,6 +992,11 @@ textarea.field {
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
   display: flex;
   flex-direction: column;
+}
+.wide-menu-sep {
+  height: 0.5px;
+  margin: 4px 8px;
+  background: var(--separator);
 }
 .wide-menu button {
   min-height: 34px;

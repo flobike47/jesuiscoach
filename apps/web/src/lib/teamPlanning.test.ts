@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cellKind, dominantColor, textOn, shortDuration, filterByGroup, selectionSummary, isOverload, weekCounts } from './teamPlanning';
+import { cellKind, dominantColor, textOn, shortDuration, filterByGroup, selectionSummary, isOverload, weekCounts, pillLabel, sessionColor } from './teamPlanning';
 import type { Group, TeamCalendarAthlete, TeamCalendarDay } from '@/types';
 
 describe('teamPlanning', () => {
@@ -198,5 +198,29 @@ describe('teamPlanning', () => {
     it('séance sans structure : fond neutre', () => {
       expect(dominantColor(null)).toBe('var(--fill-2)');
     });
+  });
+});
+
+describe('pillLabel (maquette X)', () => {
+  const w = { description: '- 10m 60%\n- 40m 97%\n- 10m 50%', sport: 'Ride', seconds: 3600 + 11 * 60, done: false };
+  it('ajoute le type en vue semaine, la durée seule sinon', () => {
+    expect(pillLabel(w, true)).toBe('Seuil 1h11');
+    expect(pillLabel(w, false)).toBe('1h11');
+    expect(pillLabel({ ...w, done: true }, true)).toBe('✓ Seuil 1h11');
+  });
+  it('séance libre : son sport ; sans paliers lisibles : la durée', () => {
+    expect(pillLabel({ description: '', sport: 'WeightTraining', seconds: null, durationSec: 2700, done: false }, true)).toBe('Renfo 45m');
+    expect(pillLabel({ description: '', sport: 'Strength', seconds: null, durationSec: null, done: false }, true)).toBe('Renfo');
+    expect(pillLabel({ description: 'texte libre', sport: 'Ride', seconds: 1800, done: false }, true)).toBe('30m');
+  });
+});
+
+describe('sessionColor (maquette X)', () => {
+  it('la zone du bloc le plus intense, pas celle qui dure le plus', () => {
+    // 40 min d'endurance, 4 min à 115 % : c'est une séance VO2, pas d'endurance.
+    expect(dominantColor('- 40m 65%\n- 4m 115%')).toBe('var(--blue)');
+    expect(sessionColor({ description: '- 40m 65%\n- 4m 115%', sport: 'Ride' })).toBe('var(--orange)');
+    expect(sessionColor({ description: '', sport: 'WeightTraining' })).toBe('var(--purple)');
+    expect(sessionColor({ description: null, sport: 'Ride' })).toBe('var(--fill-2)');
   });
 });

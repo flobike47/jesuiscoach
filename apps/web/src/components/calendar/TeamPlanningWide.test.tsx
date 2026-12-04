@@ -84,4 +84,44 @@ describe('TeamPlanningWide (maquette X)', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Prescrire du repos…' }));
     expect(screen.getByRole('dialog', { name: 'Prescrire du repos' })).toHaveTextContent(monday.format('YYYY-MM-DD'));
   });
+
+  it('vue semaine par défaut : pastilles avec le type de séance (maquette X)', () => {
+    renderWide();
+    expect(screen.getByRole('tab', { name: 'Semaine' })).toHaveAttribute('aria-selected', 'true');
+    const pill = screen.getByTitle('Tempo · Tempo 1h');
+    expect(pill).toHaveTextContent('Tempo 1h');
+    // Le type se masque en CSS quand les cases sont étroites ; la durée reste.
+    expect(pill.querySelector('.pill-kind')).toHaveTextContent('Tempo');
+  });
+
+  it('menu dans l’ordre de la maquette : séance, repos, débriefing, note, puis le calendrier', () => {
+    renderWide();
+    fireEvent.contextMenu(screen.getByLabelText(new RegExp(`^Hugo, ${monday.format('dddd D MMMM')}`)));
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual([
+      'Ajouter une séance…',
+      'Prescrire du repos…',
+      'Ajouter un débriefing…',
+      'Ajouter une note…',
+      'Ouvrir le calendrier de Hugo',
+    ]);
+  });
+
+  it('« Autres » : déposer Repos ou Note ouvre la feuille sur ce jour, sans rien écrire', () => {
+    const create = vi.fn();
+    vi.mocked(calendarData.useEventMutations).mockReturnValue({ create: { mutateAsync: create }, update: { mutateAsync: vi.fn() }, remove: { mutateAsync: vi.fn() } } as never);
+    renderWide();
+    const cell = screen.getByLabelText(new RegExp(`^Hugo, ${monday.format('dddd D MMMM')}`));
+    // jsdom ne calcule pas la mise en page : la case visée est donnée directement.
+    document.elementFromPoint = () => cell;
+    HTMLElement.prototype.setPointerCapture = () => {};
+    const drop = (label: string) => {
+      fireEvent.pointerDown(screen.getByRole('button', { name: `Glisser « ${label} » sur le planning` }), { button: 0, clientX: 1, clientY: 1 });
+      fireEvent.pointerUp(cell, { clientX: 5, clientY: 5 });
+    };
+    drop('Repos');
+    expect(screen.getByRole('dialog', { name: 'Prescrire du repos' })).toHaveTextContent(monday.format('YYYY-MM-DD'));
+    drop('Note');
+    expect(screen.getByRole('dialog', { name: 'Ajouter' })).toHaveTextContent(`note ${monday.format('YYYY-MM-DD')}`);
+    expect(create).not.toHaveBeenCalled();
+  });
 });

@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
-import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
+import { AlignLeft, Bed, ChevronLeft, ChevronRight, MessageSquare, Search } from 'lucide-react';
 import { Placeholder, SkeletonList } from '@/components/ios';
-import { WorkoutProfile } from '@/components/workout/StructureEditor';
 import { EditEventSheet, NewEventSheet } from '@/components/calendar/EventSheets';
 import type { EntryChoice } from '@/components/calendar/SessionFields';
 import { RestRangeSheet, RestSheet } from '@/components/calendar/RestDay';
@@ -17,7 +16,7 @@ import { useGroups, useTeamCalendar } from '@/hooks/useTeamPlanning';
 import { canDrop, dropPreview, type DropPreview } from '@/lib/dragPlan';
 import { formatDuration, formatLoad, dayShort } from '@/lib/format';
 import { formZone } from '@/lib/form';
-import { cellKind, dominantColor, filterByGroup, shortDuration, textOn } from '@/lib/teamPlanning';
+import { cellKind, filterByGroup, pillLabel, pillParts, sessionColor, textOn } from '@/lib/teamPlanning';
 import { parseWorkout, TEMPLATES, workoutStats, type Sport } from '@/lib/workout';
 import type { AppEvent } from '@/services/calendarApi';
 import type { Group, TeamCalendarAthlete } from '@/types';
@@ -31,9 +30,18 @@ interface LibraryItem {
   seconds: number;
 }
 
-/** Ce qu'on fait glisser : une séance de la bibliothèque, ou une séance déjà planifiée. */
+/** « Autres » de la bibliothèque (maquette X) : déposés, ils ouvrent la feuille correspondante, déjà sur le jour et l'athlète. */
+type OtherChoice = 'rest' | 'meeting' | 'note';
+const OTHERS: Array<{ choice: OtherChoice; label: string; Icon: typeof Bed }> = [
+  { choice: 'rest', label: 'Repos', Icon: Bed },
+  { choice: 'meeting', label: 'Débriefing', Icon: MessageSquare },
+  { choice: 'note', label: 'Note', Icon: AlignLeft },
+];
+
+/** Ce qu'on fait glisser : une séance de la bibliothèque, un « autre » (repos, débriefing, note) ou une séance déjà planifiée. */
 type Drag =
   | { kind: 'library'; item: LibraryItem; x: number; y: number }
+  | { kind: 'other'; choice: OtherChoice; label: string; x: number; y: number }
   | { kind: 'event'; athleteId: string; event: TeamCalendarAthlete['days'][number]['workouts'][number]; fromDate: string; x: number; y: number };
 
 interface Undo {
@@ -61,7 +69,8 @@ const asLibraryItem = (key: string, name: string, description: string, sport: Sp
 export function TeamPlanningWide() {
   const [weekStart, setWeekStart] = useState(() => startOfWeek(dayjs()));
   const from = weekStart.format('YYYY-MM-DD');
-  const [span, setSpan] = useState<7 | 14 | 28>(14);
+  // Une semaine par défaut (maquette X) : des cases assez larges pour le type de séance.
+  const [span, setSpan] = useState<7 | 14 | 28>(7);
   const weeks = Array.from({ length: span / 7 }, (_, i) => i);
   const to = weekStart.add(span - 1, 'day').format('YYYY-MM-DD');
   const cal = useTeamCalendar(from, to);
@@ -133,7 +142,10 @@ export function TeamPlanningWide() {
     return { athleteId, date };
   };
 
-  const draggedLoad = (d: Drag) => (d.kind === 'library' ? d.item.load : (d.event.load ?? 0));
+  const draggedLoad = (d: Drag) => (d.kind === 'library' ? d.item.load : d.kind === 'other' ? 0 : (d.event.load ?? 0));
+  /** Une séance ne va que sur un jour libre ; un débriefing ou une note, n'importe quel jour affiché. */
+  const dropAllowed = (d: Drag | null, a: TeamCalendarAthlete, date: string) =>
+    d?.kind === 'other' && d.choice !== 'rest' ? a.days.some((x) => x.date === date) : canDrop(a, date);
 
   const onMove = (e: ReactPointerEvent) => {
     if (!drag) return;
@@ -145,7 +157,7 @@ export function TeamPlanningWide() {
     setPreview(null);
     window.clearTimeout(hoverTimer.current);
     const athlete = cell && athletes.find((a) => a.id === cell.athleteId);
-    if (cell && athlete && canDrop(athlete, cell.date)) {
+    if (cell && athlete && drag.kind !== 'other' && canDrop(athlete, cell.date)) {
       hoverTimer.current = window.setTimeout(() => setPreview(dropPreview(athlete, cell.date, draggedLoad(drag))), SURVOL_MS);
     }
   };
@@ -169,7 +181,13 @@ export function TeamPlanningWide() {
     endDrag();
     if (!current || !cell) return;
     const athlete = athletes.find((a) => a.id === cell.athleteId);
-    if (!athlete || !canDrop(athlete, cell.date)) return;
+    if (!athlete || !dropAllowed(current, athlete, cell.date)) return;
+    if (current.kind === 'other') {
+      // Rien n'est écrit ici : la feuille s'ouvre, déjà remplie, et c'est elle qui envoie.
+      if (current.choice === 'rest') setResting({ athleteId: cell.athleteId, date: cell.date });
+      else setAdding({ athleteId: cell.athleteId, date: cell.date, choice: current.choice });
+      return;
+    }
     setError(null);
     try {
       if (current.kind === 'library' || e.altKey) {
@@ -238,7 +256,7 @@ export function TeamPlanningWide() {
 
   /* ---------- Rendu ---------- */
 
-  const columns = `150px ${weeks.map(() => 'repeat(7, minmax(0, 1fr)) 52px').join(' ')}`;
+  const columns = `clamp(96px, 14%, 150px) ${weeks.map(() => 'repeat(7, minmax(0, 1fr)) 52px').join(' ')}`;
 
   return (
     <div className="wide-planner" onPointerMove={onMove} onPointerUp={onDrop} onPointerCancel={endDrag}>
@@ -248,13 +266,6 @@ export function TeamPlanningWide() {
           <Search size={15} color="var(--label-2)" aria-hidden />
           <input type="search" aria-label="Rechercher dans la bibliothèque" placeholder="Rechercher" value={search} onChange={(e) => setSearch(e.target.value)} />
         </label>
-        <div className="wide-shortcuts footnote secondary">
-          <b>Raccourcis</b>
-          <span>Glisser une séance sur une case libre : la planifier</span>
-          <span>Glisser une séance planifiée : la déplacer</span>
-          <span>⌥ Alt + glisser : la dupliquer</span>
-          <span>Double-clic : la modifier · Échap : annuler</span>
-        </div>
         {[
           { title: 'Mes séances', items: library.mine },
           { title: 'Séances types', items: library.types },
@@ -262,10 +273,8 @@ export function TeamPlanningWide() {
           (section) =>
             section.items.length > 0 && (
               <section key={section.title}>
-                <h3 className="section-header" style={{ margin: '12px 2px 6px' }}>
-                  {section.title}
-                </h3>
-                <div style={{ display: 'grid', gap: 8 }}>
+                <h3 className="section-header wide-lib-header">{section.title}</h3>
+                <div className="wide-lib-list">
                   {section.items.map((item) => (
                     <div
                       key={item.key}
@@ -275,19 +284,38 @@ export function TeamPlanningWide() {
                       aria-label={`Glisser « ${item.name} » sur le planning`}
                       onPointerDown={(e) => startDrag(e, { kind: 'library', item, x: e.clientX, y: e.clientY })}
                     >
-                      <WorkoutProfile steps={parseWorkout(item.description)} sport={item.sport} height={22} />
-                      <div>
-                        <b>{item.name}</b>{' '}
-                        <span className="footnote secondary tabular-nums">
-                          · {formatDuration(item.seconds)} · {formatLoad(item.load)}
-                        </span>
-                      </div>
+                      <span className="dot" style={{ background: sessionColor(item) }} aria-hidden />
+                      <b>{item.name}</b>
+                      <span className="footnote secondary tabular-nums">{item.load ? formatLoad(item.load) : formatDuration(item.seconds)}</span>
                     </div>
                   ))}
                 </div>
               </section>
             ),
         )}
+        <h3 className="section-header wide-lib-header">Autres</h3>
+        <div className="wide-lib-list">
+          {OTHERS.map(({ choice, label, Icon }) => (
+            <div
+              key={choice}
+              className="wide-lib-item"
+              role="button"
+              tabIndex={0}
+              aria-label={`Glisser « ${label} » sur le planning`}
+              onPointerDown={(e) => startDrag(e, { kind: 'other', choice, label, x: e.clientX, y: e.clientY })}
+            >
+              <Icon size={15} color="var(--label-2)" aria-hidden />
+              <b>{label}</b>
+            </div>
+          ))}
+        </div>
+        <h3 className="section-header wide-lib-header">Raccourcis</h3>
+        <div className="wide-shortcuts footnote secondary">
+          <span>Glisser : planifier ou déplacer · ⌥ : dupliquer</span>
+          <span>Glisser sur une autre ligne : changer d’athlète</span>
+          <span>Double-clic : modifier · Échap : annuler</span>
+          <span>Clic droit sur une case : menu</span>
+        </div>
       </aside>
 
       <section aria-label="Planning" style={{ minWidth: 0 }}>
@@ -330,7 +358,7 @@ export function TeamPlanningWide() {
         {cal.error && <Placeholder title="Planning indisponible">{(cal.error as Error).message}</Placeholder>}
 
         {cal.data && (
-          <div className="wide-grid" style={{ gridTemplateColumns: columns }}>
+          <div className={span === 7 ? 'wide-grid wide-grid--week' : 'wide-grid'} style={{ gridTemplateColumns: columns }}>
             <span />
             {weeks.map((week) => (
               <div key={week} style={{ display: 'contents' }}>
@@ -350,7 +378,7 @@ export function TeamPlanningWide() {
                 <div className="wide-name">
                   <span className="dot" style={{ background: formOf(a.id) == null ? 'var(--gray)' : formZone(formOf(a.id)!).color }} aria-hidden />
                   <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.name}</span>
-                  {a.ftp && <span className="caption secondary tabular-nums" style={{ marginLeft: 'auto' }}>{a.ftp} W</span>}
+                  {a.ftp && <span className="wide-ftp caption secondary tabular-nums">{a.ftp} W</span>}
                 </div>
                 {a.error ? (
                   <span className="footnote secondary" style={{ gridColumn: `span ${weeks.length * 8}` }}>
@@ -370,10 +398,11 @@ export function TeamPlanningWide() {
                             ...day.races.map((r) => ({ id: r.id, text: `${r.priority ?? 'C'} · ${r.name}`, kind: 'race' as const })),
                             ...(day.others ?? []).map((o) => ({ id: o.id, text: `${o.startTime ? `${o.startTime} ` : ''}${o.name}`, kind: o.kind })),
                           ];
-                          const stack = day.workouts.length + extras.length > 1;
+                          // Vue semaine (maquette X) : des pastilles dès qu'il y a quelque chose ; sinon, à partir de deux.
+                          const stack = day.workouts.length + extras.length > (span === 7 ? 0 : 1);
                           const menuProps = cellMenu(a, day.date);
                           const bg = w
-                            ? dominantColor(w.description)
+                            ? sessionColor(w)
                             : kind === 'rest'
                               ? 'color-mix(in srgb, var(--indigo) 22%, var(--cell))'
                               : kind === 'off'
@@ -384,22 +413,23 @@ export function TeamPlanningWide() {
                           const key = `${a.id}|${day.date}`;
                           const content = [...day.workouts.map((x) => x.name), ...extras.map((x) => x.text)];
                           const label = `${a.name}, ${dayjs(day.date).format('dddd D MMMM')} : ${content.length ? content.join(', ') : kind === 'rest' ? 'repos prescrit' : kind === 'off' ? 'indisponible' : kind === 'extra' ? 'sortie hors plan' : 'libre'}`;
-                          const dropClass = hover === key ? (canDrop(a, day.date) ? ' drop-ok' : ' drop-no') : '';
+                          const dropClass = hover === key ? (dropAllowed(drag, a, day.date) ? ' drop-ok' : ' drop-no') : '';
                           if (stack) {
                             // Plusieurs séances : une pastille par séance, chacune se glisse ou s'ouvre (double-clic).
                             return (
                               <div key={key} data-cell={key} className={`wide-cell stack${dropClass}`} title={label} aria-label={label} {...menuProps}>
                                 {day.workouts.map((x) => {
-                                  const pill = dominantColor(x.description);
+                                  const pill = sessionColor(x);
                                   return (
                                     <div
                                       key={x.id}
                                       className="wide-pill"
+                                      title={`${x.name} · ${pillLabel(x, true)}`}
                                       style={{ background: pill, color: textOn(pill) }}
                                       onPointerDown={(e) => startDrag(e, { kind: 'event', athleteId: a.id, event: x, fromDate: day.date, x: e.clientX, y: e.clientY })}
                                       onDoubleClick={() => setEditing({ athleteId: a.id, event: teamWorkoutAsEvent(x, day.date), activityId: x.activityId })}
                                     >
-                                      {`${x.done ? '✓ ' : ''}${shortDuration(x.seconds ?? x.durationSec)}`}
+                                      {span === 7 ? <WeekPill w={x} /> : pillLabel(x, false)}
                                     </div>
                                   );
                                 })}
@@ -430,7 +460,7 @@ export function TeamPlanningWide() {
                                     : undefined
                               }
                             >
-                              {w ? `${w.done ? '✓ ' : ''}${shortDuration(w.seconds ?? w.durationSec)}` : only ? only.text : kind === 'rest' ? 'Repos' : kind === 'extra' ? '✓' : ''}
+                              {w ? pillLabel(w, false) : only ? only.text : kind === 'rest' ? 'Repos' : kind === 'extra' ? '✓' : ''}
                             </div>
                           );
                         })}
@@ -471,8 +501,8 @@ export function TeamPlanningWide() {
 
       {drag && (
         <div className="wide-ghost" style={{ left: drag.x + 12, top: drag.y + 12 }} aria-hidden>
-          {drag.kind === 'library' ? drag.item.name : drag.event.name}
-          <div className="caption">{formatLoad(draggedLoad(drag))} de charge</div>
+          {drag.kind === 'library' ? drag.item.name : drag.kind === 'other' ? drag.label : drag.event.name}
+          {drag.kind !== 'other' && <div className="caption">{formatLoad(draggedLoad(drag))} de charge</div>}
         </div>
       )}
       {drag && preview && (
@@ -518,23 +548,26 @@ export function TeamPlanningWide() {
             {(
               [
                 ['Ajouter une séance…', () => setAdding({ athleteId: menu.athleteId, date: menu.date, choice: 'Ride' })],
+                ['Prescrire du repos…', () => setResting({ athleteId: menu.athleteId, date: menu.date })],
                 ['Ajouter un débriefing…', () => setAdding({ athleteId: menu.athleteId, date: menu.date, choice: 'meeting' })],
                 ['Ajouter une note…', () => setAdding({ athleteId: menu.athleteId, date: menu.date, choice: 'note' })],
-                ['Prescrire du repos…', () => setResting({ athleteId: menu.athleteId, date: menu.date })],
                 [`Ouvrir le calendrier de ${athletes.find((x) => x.id === menu.athleteId)?.name ?? 'l’athlète'}`, () => navigate(`/calendrier?athlete=${encodeURIComponent(menu.athleteId)}`)],
               ] as Array<[string, () => void]>
-            ).map(([label, run]) => (
-              <button
-                key={label}
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setMenu(null);
-                  run();
-                }}
-              >
-                {label}
-              </button>
+            ).map(([label, run], i, all) => (
+              <div key={label} style={{ display: 'contents' }}>
+                {/* Ajouter… d'un côté, naviguer de l'autre (maquette X). */}
+                {i === all.length - 1 && <div role="separator" className="wide-menu-sep" />}
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenu(null);
+                    run();
+                  }}
+                >
+                  {label}
+                </button>
+              </div>
             ))}
           </div>
         </>
@@ -562,5 +595,17 @@ export function TeamPlanningWide() {
       {editing && isPrescribedRest(editing.event) && <RestSheet athleteId={editing.athleteId} event={editing.event} weekStart={weekStart} onClose={() => setEditing(null)} />}
       {editing && !isPrescribedRest(editing.event) && <EditEventSheet athleteId={editing.athleteId} event={editing.event} activityId={editing.activityId} weekStart={weekStart} onClose={() => setEditing(null)} />}
     </div>
+  );
+}
+
+/** Pastille de la vue semaine : le type se masque quand les cases sont étroites (styles.css), la durée reste. */
+function WeekPill({ w }: { w: Parameters<typeof pillParts>[0] }) {
+  const p = pillParts(w);
+  return (
+    <>
+      {p.done && '✓ '}
+      {p.kind && <span className={p.duration ? 'pill-kind' : undefined}>{p.kind}{p.duration ? ' ' : ''}</span>}
+      {p.duration ?? (p.kind ? '' : '·')}
+    </>
   );
 }
