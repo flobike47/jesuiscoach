@@ -6,7 +6,7 @@ import { useSheetDrag } from '@/hooks/useSheetDrag';
 import { setNavDirection } from '@/lib/navTransition';
 import { usePrefersReducedMotion } from '@/components/common/usePrefersReducedMotion';
 import { useMe } from '@/hooks/useCoach';
-import { formZone, gaugePosition } from '@/lib/form';
+import { formCurve, formZone, gaugePosition, zoneSinceLabel, ZONE_SHORT_LABELS, type FormPoint, type FormZone } from '@/lib/form';
 import { useWide } from '@/lib/mediaQuery';
 import { signed } from '@/lib/format';
 import { METRIC_COLORS } from '@/theme';
@@ -487,17 +487,27 @@ export function FormGauge({
   fitness,
   fatigue,
   audience = 'coach',
+  series,
 }: {
   form: number;
   fitness: number;
   fatigue: number;
   audience?: 'coach' | 'athlete';
+  /** Historique (fiche athlète, maquette B) : « depuis N jours » et courbe de forme. */
+  series?: FormPoint[];
 }) {
   const zone = formZone(form);
   const position = gaugePosition(form);
+  const since = series ? zoneSinceLabel(series, form) : null;
 
   return (
     <div style={{ padding: '12px 0' }}>
+      {series && (
+        <div className="footnote secondary" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+          <span>Forme</span>
+          {since && <span>{since}</span>}
+        </div>
+      )}
       {/* Mot d'état en couleur */}
       <div
         style={{
@@ -567,11 +577,17 @@ export function FormGauge({
           color: 'var(--label-2)',
         }}
       >
-        <span>&lt; −30</span>
-        <span>−30 à −10</span>
-        <span>−10 à 5</span>
-        <span>5 à 25</span>
-        <span>&gt; 25</span>
+        {audience === 'coach' ? (
+          ZONE_SHORT_LABELS.map((l) => <span key={l}>{l}</span>)
+        ) : (
+          <>
+            <span>&lt; −30</span>
+            <span>−30 à −10</span>
+            <span>−10 à 5</span>
+            <span>5 à 25</span>
+            <span>&gt; 25</span>
+          </>
+        )}
       </div>
 
       {/* Métriques */}
@@ -581,6 +597,49 @@ export function FormGauge({
           { label: 'Fatigue', value: Math.round(fatigue), color: METRIC_COLORS.fatigue },
           { label: 'Forme', value: signed(form) },
         ]}
+      />
+      {series && <FormCurve series={series} since={since} />}
+    </div>
+  );
+}
+
+const BAND_COLORS: Record<FormZone['key'], string> = {
+  risk: 'var(--red)',
+  productive: 'var(--green)',
+  neutral: 'var(--gray)',
+  fresh: 'var(--blue)',
+  transition: 'var(--yellow)',
+};
+
+/** Forme jour par jour (fitness − fatigue) sur les bandes des zones, dernier point dans la couleur de sa zone (maquette B). */
+function FormCurve({ series, since }: { series: FormPoint[]; since: string | null }) {
+  const W = 300;
+  const H = 92;
+  const c = formCurve(series, W, H);
+  if (!c) return null;
+  const first = series[0].fitness - series[0].fatigue;
+  const label = `Forme sur ${series.length} jours, de ${signed(first)} à ${signed(c.last.form)}${since ? `, ${formZone(c.last.form).label.toLowerCase()} ${since}` : ''}`;
+  return (
+    <div style={{ position: 'relative', marginTop: 12 }}>
+      <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={label} style={{ display: 'block', borderRadius: 8 }}>
+        {c.bands.map((b) => (
+          <rect key={b.key} x={0} y={b.y} width={W} height={b.h} fill={`color-mix(in srgb, ${BAND_COLORS[b.key]} 12%, transparent)`} />
+        ))}
+        <path d={c.path} fill="none" stroke="var(--label)" strokeWidth={2} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+      </svg>
+      {/* Point en HTML : un cercle SVG serait déformé par preserveAspectRatio="none". */}
+      <span
+        aria-hidden
+        style={{
+          position: 'absolute',
+          right: 0,
+          top: `${(c.last.y / H) * 100}%`,
+          width: 8,
+          height: 8,
+          borderRadius: '50%',
+          background: formZone(c.last.form).color,
+          transform: 'translate(50%, -50%)',
+        }}
       />
     </div>
   );

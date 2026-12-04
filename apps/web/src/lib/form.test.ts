@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formZone, gaugePosition } from './form';
+import { daysInZone, formCurve, formZone, gaugePosition, zoneSinceLabel } from './form';
 
 describe('formZone', () => {
   it('detecte la surcharge (< -30)', () => {
@@ -80,5 +80,28 @@ describe('gaugePosition', () => {
   it('clampe les valeurs hors limites', () => {
     expect(gaugePosition(-100)).toBe(0);
     expect(gaugePosition(100)).toBeCloseTo(100, 5);
+  });
+});
+
+describe('courbe de forme (maquette B)', () => {
+  const pt = (form: number, i: number) => ({ date: `2026-11-${String(i + 1).padStart(2, '0')}`, fitness: 60, fatigue: 60 - form });
+
+  it('compte les jours passés dans la zone actuelle, en partant du plus récent', () => {
+    const series = [-5, -15, -20, -35, -40, -33].map(pt);
+    expect(daysInZone(series, -33)).toEqual({ days: 3, whole: false });
+    expect(zoneSinceLabel(series, -33)).toBe('depuis 3 jours');
+    expect(zoneSinceLabel([-5, -15].map(pt), -15)).toBe('depuis aujourd’hui');
+    expect(zoneSinceLabel([-15, -12].map(pt), -12)).toBe('depuis plus de 2 jours');
+    expect(zoneSinceLabel([], -12)).toBeNull();
+  });
+
+  it('trace la forme (fitness − fatigue) dans les bandes des zones', () => {
+    const c = formCurve([0, -20, -40].map(pt), 300, 100)!;
+    expect(c.path.startsWith('M0 ')).toBe(true);
+    expect(c.last).toMatchObject({ x: 300, form: -40 });
+    // Toutes les zones de l'échelle, de haut en bas, sans trou entre elles.
+    expect(c.bands.map((b) => b.key)).toEqual(['transition', 'fresh', 'neutral', 'productive', 'risk']);
+    for (let i = 1; i < c.bands.length; i++) expect(c.bands[i].y).toBeCloseTo(c.bands[i - 1].y + c.bands[i - 1].h, 0);
+    expect(formCurve([pt(0, 0)], 300, 100)).toBeNull();
   });
 });

@@ -90,7 +90,7 @@ export function AthleteView({ id, back, title, account }: { id: string | undefin
         <div className="split">
           <div>
             <div className="card">
-              <FormGauge form={data.summary.form} fitness={data.summary.fitness} fatigue={data.summary.fatigue} audience="coach" />
+              <FormGauge form={data.summary.form} fitness={data.summary.fitness} fatigue={data.summary.fatigue} audience="coach" series={data.series} />
             </div>
 
             <div className="chips" role="navigation" aria-label="Analyse">
