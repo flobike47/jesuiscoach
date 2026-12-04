@@ -7,6 +7,7 @@ import { consumeInvitation, deleteUser, findUserByAthlete, invitationIsValid, li
 import { createSession, revokeSession } from '../sessions.js';
 import { requireUser } from '../auth.js';
 import { BadRequest, HttpError } from '../validation.js';
+import { sendPendingFeedback } from '../activityFeedback.js';
 
 /**
  * Connexion « Se connecter avec Intervals.icu ».
@@ -22,7 +23,8 @@ import { BadRequest, HttpError } from '../validation.js';
  * munies d'une invitation valide peuvent créer un compte.
  */
 
-export const OAUTH_SCOPES = 'ACTIVITY:READ,WELLNESS:WRITE,CALENDAR:WRITE,LIBRARY:READ,SETTINGS:WRITE';
+// ACTIVITY:WRITE (lecture comprise) : ressenti et effort écrits sur les sorties.
+export const OAUTH_SCOPES = 'ACTIVITY:WRITE,WELLNESS:WRITE,CALENDAR:WRITE,LIBRARY:READ,SETTINGS:WRITE';
 const STATE_TTL = 10 * 60;
 const INVITE_RE = /^[A-Za-z0-9_-]{8,64}$/;
 
@@ -110,6 +112,10 @@ export async function registerIntervalsAuthRoutes(app: FastifyInstance) {
       }
 
       await saveIntervalsToken(user.id, encrypt(token.accessToken, parseKey(config.tokenEncryptionKey)), token.scope);
+      // Ressentis restés en attente (jeton sans droit d'écrire) : envoyés en tâche de fond, sans retarder la connexion.
+      void sendPendingFeedback({ id: user.id, athleteId }, req.log).catch((err: unknown) =>
+        req.log.warn({ err: err instanceof Error ? err.message : String(err) }, 'ressentis en attente non envoyés'),
+      );
 
       const loginCode = randomToken(24);
       await redis.setex(`login:${loginCode}`, LOGIN_CODE_TTL, user.id);

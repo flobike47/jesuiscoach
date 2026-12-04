@@ -44,6 +44,7 @@ function fakeSource(activities: IntervalsActivity[], form = { ctl: 60, atl: 65 }
     updateSportSettings: unused,
     updateAthleteProfile: unused,
     updateWellness: unused,
+    updateActivity: unused,
   };
 }
 

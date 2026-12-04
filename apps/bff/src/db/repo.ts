@@ -320,6 +320,93 @@ export async function checkinsOf(athleteId: string, from: string, to: string): P
   return rows;
 }
 
+/* ---------- Ressenti par sortie (migration 020) ---------- */
+
+export type FeedbackSyncError = 'scope' | 'strava' | 'quota' | 'provider';
+
+export interface ActivityFeedbackInput {
+  feeling: number | null;
+  rpe: number | null;
+  note: string | null;
+}
+
+export interface ActivityFeedbackRow extends ActivityFeedbackInput {
+  activityId: string;
+  sentFeeling: number | null;
+  sentRpe: number | null;
+  sentAt: string | null;
+  syncError: FeedbackSyncError | null;
+}
+
+const FEEDBACK_COLS = `f.activity_id as "activityId", f.feeling, f.rpe, f.note, f.sent_feeling as "sentFeeling", f.sent_rpe as "sentRpe",
+  to_char(f.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as "sentAt", f.sync_error as "syncError"`;
+
+/** Enregistre (ou remplace) le ressenti de l'utilisateur sur une sortie. */
+export async function upsertActivityFeedback(userId: string, activityId: string, f: ActivityFeedbackInput): Promise<ActivityFeedbackRow> {
+  const { rows } = await db().query<ActivityFeedbackRow>(
+    `insert into activity_feedback as f (user_id, activity_id, feeling, rpe, note, updated_at) values ($1, $2, $3, $4, $5, now())
+     on conflict (user_id, activity_id) do update set feeling = excluded.feeling, rpe = excluded.rpe, note = excluded.note, updated_at = now()
+     returning ${FEEDBACK_COLS}`,
+    [userId, activityId, f.feeling, f.rpe, f.note],
+  );
+  return rows[0];
+}
+
+/** Ressenti d'un athlète (par ID Intervals) sur une sortie : lu par l'athlète ou son coach. */
+export async function activityFeedbackOf(athleteId: string, activityId: string): Promise<ActivityFeedbackRow | null> {
+  const { rows } = await db().query<ActivityFeedbackRow>(
+    `select ${FEEDBACK_COLS} from activity_feedback f join users u on u.id = f.user_id
+     where u.intervals_athlete_id = $1 and f.activity_id = $2`,
+    [athleteId, activityId],
+  );
+  return rows[0] ?? null;
+}
+
+/** Ressentis d'un athlète sur plusieurs sorties (pastilles des listes). */
+export async function activityFeelingsOf(athleteId: string, activityIds: string[]): Promise<Map<string, number>> {
+  if (activityIds.length === 0) return new Map();
+  const { rows } = await db().query<{ activityId: string; feeling: number }>(
+    `select f.activity_id as "activityId", f.feeling from activity_feedback f join users u on u.id = f.user_id
+     where u.intervals_athlete_id = $1 and f.activity_id = any($2::text[]) and f.feeling is not null`,
+    [athleteId, activityIds],
+  );
+  return new Map(rows.map((r) => [r.activityId, r.feeling]));
+}
+
+/** Envoi réussi : mémorise les valeurs acceptées par Intervals.icu (celles envoyées, pas forcément les dernières saisies). */
+export async function markFeedbackSent(userId: string, activityId: string, feeling: number | null, rpe: number | null): Promise<void> {
+  await db().query(
+    `update activity_feedback set sent_feeling = $3, sent_rpe = $4, sent_at = now(), sync_error = null where user_id = $1 and activity_id = $2`,
+    [userId, activityId, feeling, rpe],
+  );
+}
+
+export async function markFeedbackError(userId: string, activityId: string, error: FeedbackSyncError): Promise<void> {
+  await db().query('update activity_feedback set sync_error = $3 where user_id = $1 and activity_id = $2', [userId, activityId, error]);
+}
+
+/**
+ * Ressentis pas encore envoyés à Intervals.icu (récents d'abord), pour la
+ * reconnexion. Les sorties Strava, non modifiables, sont laissées de côté.
+ */
+export async function pendingActivityFeedback(userId: string, since: Date, limit: number): Promise<ActivityFeedbackRow[]> {
+  const { rows } = await db().query<ActivityFeedbackRow>(
+    `select ${FEEDBACK_COLS} from activity_feedback f
+     where f.user_id = $1 and f.updated_at >= $2 and f.sync_error is distinct from 'strava'
+       and (f.feeling is not null or f.rpe is not null or f.sent_at is not null)
+       and (f.sent_at is null or f.feeling is distinct from f.sent_feeling or f.rpe is distinct from f.sent_rpe)
+     order by f.updated_at desc limit $3`,
+    [userId, since.toISOString(), limit],
+  );
+  return rows;
+}
+
+/** Droits accordés par l'athlète à l'app sur Intervals.icu (scopes OAuth), '' si inconnu. */
+export async function intervalsScopeOf(userId: string): Promise<string> {
+  const { rows } = await db().query<{ scope: string }>('select scope from intervals_tokens where user_id = $1', [userId]);
+  return rows[0]?.scope ?? '';
+}
+
 /* ---------- Mode démo ---------- */
 
 /**

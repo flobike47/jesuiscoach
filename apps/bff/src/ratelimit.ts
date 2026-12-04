@@ -12,6 +12,8 @@ export const QUOTAS = {
   assignWorkout: { max: 200, windowSec: 24 * 60 * 60 },
   // Déplacer / supprimer une séance du calendrier : une écriture Intervals.icu chacune.
   editCalendar:  { max: 200, windowSec: 24 * 60 * 60 },
+  // Ressenti d'une sortie envoyé à Intervals.icu : une écriture (+ la relecture du webhook) chacune.
+  activityFeedback: { max: 30, windowSec: 24 * 60 * 60 },
   // Bouton « Envoyer un test » des réglages : borne les envois manuels.
   pushTest:      { max: 10, windowSec: 24 * 60 * 60 },
 } as const;

@@ -7,7 +7,7 @@ import { checkinsOf, deleteUser, intervalsTokenOf, teamAthleteIds, upsertCheckin
 import { revokeAllSessions } from './sessions.js';
 import type { AuthUser } from './auth.js';
 import { downsampleStreams } from './lib/dashboards.js';
-import type { ActivityStreams, CalendarEventPatch, IntervalsActivity, IntervalsActivityDetail, IntervalsAthlete, IntervalsEvent, IntervalsFolder, IntervalsPowerCurves, IntervalsStream, IntervalsWellness, NewCalendarEvent, NewWorkoutEvent } from './types.js';
+import type { ActivityPatch, ActivityStreams, CalendarEventPatch, IntervalsActivity, IntervalsActivityDetail, IntervalsAthlete, IntervalsEvent, IntervalsFolder, IntervalsPowerCurves, IntervalsStream, IntervalsWellness, NewCalendarEvent, NewWorkoutEvent } from './types.js';
 import { HttpError, NotFound } from './validation.js';
 
 /**
@@ -33,6 +33,8 @@ export interface AthleteSource {
   /** Phase D : streams complets d'une sortie, sans cache (stockés ensuite par l'app). */
   rawStreams(id: string, activityId: string): Promise<IntervalsStream[]>;
   activity(id: string, activityId: string): Promise<IntervalsActivityDetail>;
+  /** Ressenti et effort sur la sortie (scope ACTIVITY:WRITE). */
+  updateActivity(id: string, activityId: string, patch: ActivityPatch): Promise<void>;
   /** Streams déjà réduits pour l'affichage (lib/dashboards.ts). */
   streams(id: string, activityId: string): Promise<ActivityStreams>;
   powerCurves(id: string): Promise<IntervalsPowerCurves>;
@@ -94,6 +96,10 @@ function cachedSource(athleteId: string, client: IntervalsClient): AthleteSource
     updateEvent: (id, eventId, patch) => client.updateEvent(id, eventId, patch),
     rawStreams: (_id, activityId) => client.rawStreams(activityId),
     activity: (_id, activityId) => cachedJson(k('activity', activityId), TTL.activity, () => client.activity(activityId)),
+    updateActivity: async (_id, activityId, patch) => {
+      await client.updateActivity(activityId, patch);
+      await invalidateKeys(k('activity', activityId));
+    },
     // Seule la version réduite est gardée (quelques Ko au lieu de centaines).
     // « streams2 » : cadence, vitesse et altitude en plus (les entrées « streams » n'ont que puissance et cardio).
     streams: (_id, activityId) => cachedJson(k('streams2', activityId), TTL.streams, async () => downsampleStreams(await client.streams(activityId))),

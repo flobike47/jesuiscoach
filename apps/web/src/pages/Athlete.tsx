@@ -13,6 +13,7 @@ import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { PullIndicator } from '@/components/common/PullIndicator';
 import { formatDuration, formatKm, relativeDay, formatLoad } from '@/lib/format';
 import { keyFigure } from '@/lib/activityMetrics';
+import { FeelingBadge } from '@/components/activity/FeelingBadge';
 import { METRIC_COLORS } from '@/theme';
 import { RaceBlockSheet } from '@/components/calendar/RaceBlockSheet';
 import { nextRace } from '@/lib/raceWeeks';
@@ -206,6 +207,9 @@ export function AthleteView({ id, back, title, account }: { id: string | undefin
               {(allRides ? data.activities : data.activities.slice(0, 3)).map((a) => (
                 <Cell
                   key={a.id}
+                  // Pastille de ressenti, colonne gardée seulement si au moins une sortie en a un.
+                  leading={data.activities.some((x) => x.feeling != null) ? <FeelingBadge feeling={a.feeling} placeholder /> : undefined}
+                  inset={data.activities.some((x) => x.feeling != null) ? 52 : undefined}
                   title={a.name ?? 'Sortie'}
                   subtitle={
                     <span className="tabular-nums">

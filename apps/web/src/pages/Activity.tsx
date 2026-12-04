@@ -5,6 +5,7 @@ import { Avatar, Page, Placeholder, Segmented, SkeletonList } from '@/components
 import { useFeed } from '@/hooks/useCoach';
 import { formatDuration, formatKm, relativeDay, formatLoad } from '@/lib/format';
 import { keyFigure } from '@/lib/activityMetrics';
+import { FeelingBadge } from '@/components/activity/FeelingBadge';
 import type { FeedItem } from '@/types';
 
 type Filter = 'all' | 'planned' | 'unplanned';
@@ -71,6 +72,7 @@ function FeedCard({ item }: { item: FeedItem }) {
             {item.plannedName ? ' · séance prévue' : ' · hors plan'}
           </div>
         </div>
+        <FeelingBadge feeling={a.feeling} />
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', marginTop: 12 }} className="tabular-nums">
         <Stat label="Durée" value={formatDuration(a.moving_time)} />

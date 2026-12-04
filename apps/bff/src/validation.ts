@@ -73,3 +73,6 @@ export function validateEnum<T extends string>(input: unknown, allowed: readonly
 export function clampArray<T>(arr: T[], max: number): T[] {
   return arr.slice(0, max);
 }
+
+/** Identifiant de sortie Intervals.icu (« i12345 », ou id numérique d'une sortie importée). */
+export const ACTIVITY_ID_RE = /^[A-Za-z0-9_-]{1,40}$/;

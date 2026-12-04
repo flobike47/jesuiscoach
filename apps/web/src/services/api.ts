@@ -1,7 +1,7 @@
 import axios, { type AxiosInstance } from 'axios';
 import { runtimeConfig } from '@/lib/runtimeConfig';
 import type { PushTestReport } from '@/lib/push';
-import type { Checkin, TodayView, PlannedEvent, AthleteOverview, AthleteSummary, CalendarRange, FeedItem, Me, PublicStatus, PowerView, ZonesView, ActivityView, LibraryFolder, TrainingPlan, PlanWorkout, ApplyPlanResult, SetupStatus, SavedWorkout, Sport } from '@/types';
+import type { ActivityFeedback, Checkin, TodayView, PlannedEvent, AthleteOverview, AthleteSummary, CalendarRange, FeedItem, Me, PublicStatus, PowerView, ZonesView, ActivityView, LibraryFolder, TrainingPlan, PlanWorkout, ApplyPlanResult, SetupStatus, SavedWorkout, Sport } from '@/types';
 
 /**
  * Client unique vers le BFF. Toutes les requêtes portent le jeton de session
@@ -156,6 +156,8 @@ export const api = {
   deleteAccount: () => del<{ ok: true }>('/me'),
   today: () => get<TodayView>('/me/today'),
   saveCheckin: (body: Checkin) => post<{ checkin: Checkin }>('/me/checkins', body),
+  saveActivityFeedback: (activityId: string, body: { feeling: number | null; rpe: number | null; note: string | null }) =>
+    put<{ feedback: ActivityFeedback }>(`/me/activities/${encodeURIComponent(activityId)}/feedback`, body),
   moveEvent: (athleteId: string, eventId: string, date: string) =>
     put<{ event: PlannedEvent }>(`/athletes/${encodeURIComponent(athleteId)}/events/${encodeURIComponent(eventId)}`, { date }),
   deleteEvent: (athleteId: string, eventId: string) =>

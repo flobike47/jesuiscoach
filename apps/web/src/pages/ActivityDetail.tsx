@@ -2,15 +2,16 @@ import { useParams } from 'react-router-dom';
 import dayjs from 'dayjs';
 import { Cell, MetricGrid, Page, Placeholder, Section, SkeletonList } from '@/components/ios';
 import { ActivityCharts } from '@/components/activity/ActivityCharts';
+import { ActivityFeedbackSection } from '@/components/activity/ActivityFeedbackSection';
 import { ZoneBar } from '@/components/common/ZoneBar';
-import { useActivityDetail } from '@/hooks/useCoach';
+import { useActivityDetail, useMe } from '@/hooks/useCoach';
 import { useAthleteBack } from '@/hooks/useAthleteBack';
 import { activityTiles, intervalFigures } from '@/lib/activityMetrics';
 import { formatClock, formatHours } from '@/lib/format';
 import { ZONE_COLORS } from '@/theme';
 import type { ActivityView } from '@/types';
 
-/** Détail d'une sortie : chiffres clés, puissance et cardio, intervalles, zones. */
+/** Détail d'une sortie : chiffres clés, courbes, ressenti, intervalles, zones. */
 export default function ActivityDetail() {
   const { id, activityId } = useParams();
   const back = useAthleteBack(id);
@@ -30,14 +31,15 @@ export default function ActivityDetail() {
     >
       {isLoading && <SkeletonList rows={4} avatar={false} />}
       {error && <Placeholder title="Sortie indisponible">{error.message}</Placeholder>}
-      {data && <Detail view={data} />}
+      {data && <Detail view={data} athleteId={id!} />}
     </Page>
   );
 }
 
-function Detail({ view }: { view: ActivityView }) {
+function Detail({ view, athleteId }: { view: ActivityView; athleteId: string }) {
   const a = view.activity;
   const { streams } = view;
+  const { data: me } = useMe();
 
   return (
     <>
@@ -47,6 +49,17 @@ function Detail({ view }: { view: ActivityView }) {
       </div>
 
       <ActivityCharts streams={streams} intervals={view.intervals} type={a.type} />
+
+      {/* Ressenti : modifiable sur ses propres sorties, en lecture pour le coach. */}
+      {me && (
+        <ActivityFeedbackSection
+          key={a.id}
+          athleteId={athleteId}
+          activityId={a.id}
+          feedback={view.feedback ?? null}
+          editable={me.athleteId === athleteId}
+        />
+      )}
 
       {(view.intervals.length > 0 || a.decoupling != null) && (
         <Section header="Intervalles" footer={a.decoupling != null ? 'Dérive cardio : hausse du cardio à puissance égale entre la 1re et la 2e moitié. Au-delà de 5 %, l’endurance est encore à construire.' : undefined}>

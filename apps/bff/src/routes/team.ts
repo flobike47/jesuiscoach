@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { withFeelings } from '../activityFeedback.js';
 import { requireUser } from '../auth.js';
 import { config } from '../config.js';
 import { randomToken } from '../lib/crypto.js';
@@ -108,7 +109,7 @@ export async function registerTeamRoutes(app: FastifyInstance) {
     const series = fitnessPoints(app?.days ?? null, wellness);
     const shown = await withAppLoad(store, activities, daysAgo(now, 30), isoDay(now));
     const summary = summarize(info, (app?.wellness ?? wellness).slice(-14), shown, events, now);
-    return { summary, series, activities: shown, checkins, source: app ? 'app' : 'intervals' };
+    return { summary, series, activities: await withFeelings(id, shown), checkins, source: app ? 'app' : 'intervals' };
   });
 
   /** Fil d'activité : sorties de toute l'équipe sur 7 jours, la plus récente d'abord. */
@@ -128,7 +129,7 @@ export async function registerTeamRoutes(app: FastifyInstance) {
         const { eventOfActivity } = matchPlan(events, activities);
         // Charge calculée par l'app quand elle existe (remplace icu_training_load, comme ailleurs).
         const store = await storeOf(id, src, now);
-        const shown = await withAppLoad(store, activities, daysAgo(now, 7), isoDay(now));
+        const shown = await withFeelings(id, await withAppLoad(store, activities, daysAgo(now, 7), isoDay(now)));
         return shown.map((activity) => {
           const planned = eventOfActivity.get(String(activity.id));
           return { athleteId: id, athleteName: info.name ?? id, activity, plannedName: planned ? (planned.name ?? 'Séance prévue') : null };

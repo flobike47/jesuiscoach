@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/services/api';
-import type { PlanWorkout, Sport } from '@/types';
+import type { ActivityView, PlanWorkout, Sport } from '@/types';
 
 /** Données du coach (via le BFF, jamais d'appel direct à Intervals.icu). */
 
@@ -21,9 +21,12 @@ export const useZones = (id: string | undefined) =>
   useQuery({ queryKey: ['zones', id], queryFn: () => api.zones(id!), enabled: Boolean(id), staleTime: 10 * 60_000 });
 
 /** Une sortie terminée ne change plus : pas de relecture automatique. */
+/** Clé du détail d'une sortie (lecture et mise à jour du ressenti). */
+const activityKey = (id: string | undefined, activityId: string | undefined) => ['activity', id, activityId] as const;
+
 export const useActivityDetail = (id: string | undefined, activityId: string | undefined) =>
   useQuery({
-    queryKey: ['activity', id, activityId],
+    queryKey: activityKey(id, activityId),
     queryFn: () => api.activity(id!, activityId!),
     enabled: Boolean(id && activityId),
     staleTime: Infinity,
@@ -131,6 +134,20 @@ export function useEditEvent() {
 /* ---------- Parcours athlète ---------- */
 
 export const useToday = () => useQuery({ queryKey: ['today'], queryFn: api.today });
+
+/** Ressenti de l'athlète connecté sur une de ses sorties : le détail affiché est mis à jour sans relecture. */
+export function useSaveActivityFeedback(athleteId: string | undefined, activityId: string | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { feeling: number | null; rpe: number | null; note: string | null }) => api.saveActivityFeedback(activityId!, body),
+    onSuccess: ({ feedback }) => {
+      qc.setQueryData<ActivityView>(activityKey(athleteId, activityId), (old) => (old ? { ...old, feedback } : old));
+      // Pastilles des listes du coach et de la fiche athlète.
+      void qc.invalidateQueries({ queryKey: ['feed'] });
+      void qc.invalidateQueries({ queryKey: ['athlete', athleteId] });
+    },
+  });
+}
 
 export function useSaveCheckin() {
   const qc = useQueryClient();
