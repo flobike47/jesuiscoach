@@ -48,4 +48,27 @@ describe('Sheet (lot ordinateur)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Fermer' }));
     expect(onClose).toHaveBeenCalled();
   });
+
+  it('en ligne : Échap ferme aussi l’éditeur', () => {
+    const onClose = vi.fn();
+    render(wrap(<Sheet open inline onClose={onClose} title="Éditeur">contenu</Sheet>));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('en ligne : Échap ferme la feuille ouverte par-dessus, pas l’éditeur', () => {
+    const closeInline = vi.fn();
+    const closeModal = vi.fn();
+    render(
+      wrap(
+        <>
+          <Sheet open inline onClose={closeInline} title="Éditeur">contenu</Sheet>
+          <Sheet open onClose={closeModal} title="Choisir une sortie">liste</Sheet>
+        </>,
+      ),
+    );
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(closeModal).toHaveBeenCalledTimes(1);
+    expect(closeInline).not.toHaveBeenCalled();
+  });
 });

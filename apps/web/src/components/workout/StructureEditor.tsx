@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Segmented } from '@/components/ios';
 import { formatDuration } from '@/lib/format';
-import { approxSeconds, parseWorkout, workoutStats, zoneColor, type Sport, type Step } from '@/lib/workout';
+import { approxSeconds, parseWorkout, totalDuration, workoutStats, zoneColor, type Sport, type Step } from '@/lib/workout';
 import { blocksToText, formatMeters, formatMinutes, isBlockEditable, textToBlocks, type Block } from '@/lib/workoutBlocks';
 import { BlockEditor } from './BlockEditor';
 
@@ -70,6 +70,28 @@ export function StructureEditor({ description, sport, onChange }: { description:
           </p>
         </>
       )}
+      <WorkoutTotal description={description} sport={sport} />
+    </div>
+  );
+}
+
+/**
+ * Total de la séance sous la structure, recalculé à chaque modification :
+ * visible pendant la construction, là où l'on ajoute les blocs.
+ */
+export function WorkoutTotal({ description, sport }: { description: string; sport: Sport }) {
+  const steps = useMemo(() => parseWorkout(description), [description]);
+  if (steps.length === 0) return null;
+  const stats = workoutStats(steps);
+  const total = totalDuration(steps, sport);
+  return (
+    <div className="footnote tabular-nums" style={{ display: 'flex', justifyContent: 'space-between', gap: 12, margin: '12px 4px 0' }}>
+      <span className="secondary">Durée totale</span>
+      <span style={{ fontWeight: 600 }}>
+        {total.estimated ? '≈ ' : ''}
+        {formatMinutes(total.seconds)}
+        {stats.complete ? ` · Charge ${stats.load}` : ` · ${formatMeters(stats.meters)}`}
+      </span>
     </div>
   );
 }

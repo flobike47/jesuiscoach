@@ -1195,6 +1195,31 @@ html[data-nav='tab']::view-transition-old(root) { animation: 120ms ease-out both
 .sheet-inline .sheet-body {
   overflow: visible;
 }
+/* L'en-tête (Fermer, titre, action) reste visible quand la colonne défile. */
+.sheet-inline > .sheet-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--cell);
+  border-radius: 14px 14px 0 0;
+}
+
+/* Séance qu'on vient d'enregistrer : la ligne s'éclaire puis revient. */
+.cell.just-saved {
+  animation: just-saved 2.4s var(--ease-ios);
+}
+@keyframes just-saved {
+  0%,
+  40% {
+    background: color-mix(in srgb, var(--tint) 16%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cell.just-saved {
+    animation: none;
+    background: color-mix(in srgb, var(--tint) 12%, transparent);
+  }
+}
 
 @keyframes dialog-in {
   from {

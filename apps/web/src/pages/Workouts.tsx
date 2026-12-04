@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import dayjs from 'dayjs';
 import { Activity, Bike, CalendarRange, Footprints, Repeat, Search, Sparkles, Star, Type, BarChart3, Waves } from 'lucide-react';
@@ -7,6 +7,7 @@ import { FromActivitySheet } from '@/components/workout/FromActivitySheet';
 import { useGroups, useTeamCalendar } from '@/hooks/useTeamPlanning';
 import { suggestForWeek } from '@/lib/suggestWeek';
 import { Cell, Page, Section, Segmented } from '@/components/ios';
+import { usePrefersReducedMotion } from '@/components/common/usePrefersReducedMotion';
 import { useSeriesMutations, useTeamSeries } from '@/hooks/useCalendarData';
 import { useWide } from '@/lib/mediaQuery';
 import { SESSION_SPORT_LABELS } from '@/lib/sessionType';
@@ -144,6 +145,9 @@ export default function Workouts() {
   const [search, setSearch] = useState('');
   const [kind, setKind] = useState<WorkoutKind | null>(null);
   const [editing, setEditing] = useState<Draft | null>(null);
+  /** Séance qu'on vient d'enregistrer : signalée dans la liste une fois l'éditeur fermé. */
+  const [justSaved, setJustSaved] = useState<{ id: string; text: string } | null>(null);
+  const reducedMotion = usePrefersReducedMotion();
   const [planOpen, setPlanOpen] = useState<{ plan: TrainingPlan | null } | null>(null);
   const library = useLibrary();
   const plans = usePlans();
@@ -175,6 +179,22 @@ export default function Workouts() {
 
   const open = (e: Entry, assign = false, athleteIds?: string[]) =>
     setEditing({ key: `${e.key}-${assign}`, name: e.name, description: e.description, sport: e.sport, savedId: e.saved?.id, assign, athleteIds });
+  const onSaved = (w: { id: string; sport: Sport; updated: boolean }) => {
+    // La séance peut avoir changé de sport dans l'éditeur : on montre sa liste.
+    if (w.sport !== sport) {
+      setSport(w.sport);
+      setKind(null);
+    }
+    setJustSaved({ id: w.id, text: w.updated ? 'Modifications enregistrées.' : 'Séance enregistrée dans « Mes séances ».' });
+  };
+  // La ligne n'existe qu'après le rechargement de la liste : on attend `saved.data`.
+  useEffect(() => {
+    if (!justSaved) return;
+    const row = [...document.querySelectorAll<HTMLElement>('[data-saved-id]')].find((el) => el.dataset.savedId === justSaved.id);
+    row?.scrollIntoView?.({ block: 'nearest', behavior: reducedMotion ? 'auto' : 'smooth' });
+    const t = window.setTimeout(() => setJustSaved(null), 3000);
+    return () => window.clearTimeout(t);
+  }, [justSaved, saved.data, reducedMotion]);
   const create = (quick: boolean) =>
     setEditing({ key: `new-${Date.now()}`, name: 'Nouvelle séance', description: quick ? '' : STARTERS[sport], sport, quick });
 
@@ -289,7 +309,11 @@ export default function Workouts() {
             <Section header={kind ? kindLabel(kind) : 'Toutes'} footer={visible.length === 0 ? 'Aucune séance pour ce filtre.' : 'Les % sont relatifs à la FTP, à la FC seuil ou à l’allure seuil de chaque athlète.'}>
               {visible.map((e, i) => (
                 <SwipeRow key={e.key} actionLabel="Planifier" onAction={() => open(e, true)}>
-                <div className="cell" style={{ padding: 0, borderTop: i ? '0.5px solid var(--separator)' : undefined }}>
+                <div
+                  className={e.saved && e.saved.id === justSaved?.id ? 'cell just-saved' : 'cell'}
+                  data-saved-id={e.saved?.id}
+                  style={{ padding: 0, borderTop: i ? '0.5px solid var(--separator)' : undefined }}
+                >
                   <button type="button" onClick={() => open(e)} style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0 10px 16px', textAlign: 'left' }}>
                     <span style={{ width: 56, flex: 'none' }}>
                       <WorkoutProfile steps={parseWorkout(e.description)} sport={e.sport} height={22} />
@@ -324,7 +348,7 @@ export default function Workouts() {
           {wide && (
             <div className="split-side">
               {editing ? (
-                <WorkoutComposer key={editing.key} draft={editing} onClose={() => setEditing(null)} inline />
+                <WorkoutComposer key={editing.key} draft={editing} onClose={() => setEditing(null)} onSaved={onSaved} inline />
               ) : (
                 <div className="card" style={{ textAlign: 'center', padding: '40px 20px' }}>
                   <div className="headline">Choisis une séance</div>
@@ -358,7 +382,10 @@ export default function Workouts() {
 
       {tab === 'recurrences' && <SeriesList onNew={() => setRecurring(true)} />}
 
-      {editing && !(wide && tab === 'seances') && <WorkoutComposer key={editing.key} draft={editing} onClose={() => setEditing(null)} />}
+      {editing && !(wide && tab === 'seances') && <WorkoutComposer key={editing.key} draft={editing} onClose={() => setEditing(null)} onSaved={onSaved} />}
+      <p className="sr-only" role="status">
+        {justSaved?.text}
+      </p>
       {fromActivity && (
         <FromActivitySheet
           onClose={() => setFromActivity(false)}

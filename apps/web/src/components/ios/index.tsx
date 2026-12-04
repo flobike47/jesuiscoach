@@ -259,7 +259,7 @@ interface SheetProps {
  * Feuille modale qui monte du bas, avec poignée. Se ferme en la tirant vers
  * le bas (élan projeté, lib/sheetGesture.ts), par « Annuler », Échap ou le fond.
  * Sur grand écran : dialogue centré (styles.css), sans geste, le focus y reste.
- * `inline` : rendue dans la page (éditeur en colonne de droite).
+ * `inline` : rendue dans la page (éditeur en colonne de droite) ; Échap la ferme aussi.
  */
 export function Sheet({ open, onClose, title, action, inline, children }: SheetProps) {
   const [node, setNode] = useState<HTMLDivElement | null>(null);
@@ -273,6 +273,19 @@ export function Sheet({ open, onClose, title, action, inline, children }: SheetP
   useEffect(() => {
     onCloseRef.current = onClose;
   }, [onClose]);
+
+  useEffect(() => {
+    if (!open || !inline) return;
+    // Dans la page : Échap ferme aussi l'éditeur, sauf si une feuille modale est
+    // ouverte par-dessus (c'est elle qu'Échap ferme alors).
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (document.querySelector('.sheet[role="dialog"]')) return;
+      onCloseRef.current();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open, inline]);
 
   useEffect(() => {
     if (!open || inline) return;
