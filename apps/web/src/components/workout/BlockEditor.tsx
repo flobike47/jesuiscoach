@@ -2,7 +2,8 @@ import { useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronUp, Repeat, Trash2, TrendingUp, Square } from 'lucide-react';
 import { NumberStepper } from '@/components/common/NumberStepper';
 import { Segmented } from '@/components/ios';
-import { zoneColor, type Sport } from '@/lib/workout';
+import { ZONE_COLORS, ZONES, zoneColor, type Sport } from '@/lib/workout';
+import { applyZone, midOf, zoneAt } from '@/lib/workoutZones';
 import {
   clamp,
   DISTANCE_PRESETS,
@@ -228,6 +229,8 @@ function InnerControls({ block, sport, onChange }: { block: InnerBlock; sport: S
         />
       )}
 
+      <ZonePicker block={block} onChange={onChange} />
+
       {block.kind === 'ramp' ? (
         <>
           <PctSlider label="Début" value={block.from} target={block.target} onChange={(from) => onChange({ ...block, from })} />
@@ -249,6 +252,50 @@ function InnerControls({ block, sport, onChange }: { block: InnerBlock; sport: S
 
       {sport === 'Ride' && <CadenceControl value={block.cadence} onChange={(cadence) => onChange({ ...block, cadence })} />}
     </>
+  );
+}
+
+/**
+ * Remplissage rapide : une pastille par zone, dans sa couleur. Toucher une zone
+ * met le palier sur sa plage (la rampe du bas au haut de la zone) ; les curseurs
+ * affinent ensuite. La zone active est celle du milieu de l'intensité réglée.
+ */
+function ZonePicker({ block, onChange }: { block: InnerBlock; onChange: (b: InnerBlock) => void }) {
+  const zones = ZONES[block.target];
+  const { unit } = PCT_RANGE[block.target];
+  const mid = midOf(block);
+  const active = zoneAt(mid, block.target);
+  const legend = active
+    ? `${active.id} ${active.name} · ${active.low}–${active.high} ${unit}`
+    : mid < zones[0].low
+      ? `Sous ${zones[0].id}`
+      : `Au-dessus de ${zones[zones.length - 1].id}`;
+  return (
+    <div style={{ display: 'grid', gap: 6 }}>
+      <span className="secondary">Zone</span>
+      <div role="radiogroup" aria-label="Zone" className="zone-picker">
+        {zones.map((z, i) => {
+          const on = z === active;
+          return (
+            <button
+              key={z.id}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              aria-label={`${z.id} ${z.name}, ${z.low} à ${z.high} ${unit}`}
+              className={`zone-chip pressable${on ? ' on' : ''}`}
+              style={{ ['--zone' as string]: ZONE_COLORS[i] }}
+              onClick={() => onChange(applyZone(block, z))}
+            >
+              {z.id}
+            </button>
+          );
+        })}
+      </div>
+      <span className="footnote secondary tabular-nums" aria-live="polite">
+        {legend}
+      </span>
+    </div>
   );
 }
 
