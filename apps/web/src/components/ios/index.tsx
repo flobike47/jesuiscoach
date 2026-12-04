@@ -11,6 +11,8 @@ import { useWide } from '@/lib/mediaQuery';
 import { signed } from '@/lib/format';
 import { METRIC_COLORS } from '@/theme';
 
+export { CheckMark, DateInput, DateRow, Switch, TimeInput } from './Fields';
+
 /**
  * Composants iOS de l'app (liste groupée, titre large, segmenté, anneau,
  * feuille). Styles dans styles.css ; principes dans .claude/skills/apple-design.

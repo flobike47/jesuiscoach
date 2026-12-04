@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import dayjs from 'dayjs';
 import { ChevronDown, Plus, Trash2 } from 'lucide-react';
 import { NumberStepper } from '@/components/common/NumberStepper';
-import { Cell, Sheet } from '@/components/ios';
+import { Cell, DateRow, Sheet } from '@/components/ios';
 import { useApplyPlan, useDeletePlan, useLibrary, useSavedWorkouts, useSavePlan, useTeam } from '@/hooks/useCoach';
 import { formatDuration } from '@/lib/format';
 import { parseWorkout, SPORT_LABELS, STARTERS, TEMPLATES, workoutStats, type Sport } from '@/lib/workout';
@@ -316,7 +316,7 @@ function ApplySection({ planId, dirty, items }: { planId: string; dirty: boolean
     <>
       <h3 className="section-header">Appliquer le programme</h3>
       <div className="group">
-        <input type="date" className="field" aria-label="Jour de départ" value={start} onChange={(e) => setStart(e.target.value)} />
+        <DateRow title="Jour de départ" label="Jour de départ" value={start} onChange={setStart} required />
       </div>
       <p className="section-footer">
         Jour de départ{startDay ? ` (${startDay})` : ''} : première séance le {items.length ? dayLabel(items[0].day, start) : '–'}, dernière le{' '}

@@ -3,7 +3,7 @@ import dayjs from 'dayjs';
 import { NumberStepper } from '@/components/common/NumberStepper';
 import { StructureEditor, WorkoutSummary } from '@/components/workout/StructureEditor';
 import { CheckCircle2, Lock } from 'lucide-react';
-import { Cell, Segmented, Sheet } from '@/components/ios';
+import { Cell, DateRow, Segmented, Sheet } from '@/components/ios';
 import { useActivityLink } from '@/hooks/useActivityLink';
 import { useEventMutations, useSeriesMutations } from '@/hooks/useCalendarData';
 import { weekdayOf } from '@/lib/batchSend';
@@ -48,7 +48,7 @@ export function DayPicker({ weekStart, value, onChange }: { weekStart: dayjs.Day
         })}
       </div>
       <div className="group" style={{ marginTop: 8 }}>
-        <input type="date" className="field" aria-label="Autre date" value={value} onChange={(e) => e.target.value && onChange(e.target.value)} />
+        <DateRow title="Autre date" label="Autre date" value={value} onChange={onChange} required />
       </div>
     </>
   );

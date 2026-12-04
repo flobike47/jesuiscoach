@@ -2,6 +2,7 @@ import { ChevronRight } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import {
   Cell,
+  DateInput,
   Page,
   Placeholder,
   Section,
@@ -398,22 +399,10 @@ function ExceptionSheet({
     >
       <div className="group">
         <FieldRow label="Du">
-          <input
-            type="date"
-            className="field"
-            aria-label="Du"
-            value={fromDay}
-            onChange={(e) => setFromDay(e.target.value)}
-          />
+          <DateInput align="start" label="Du" value={fromDay} onChange={setFromDay} />
         </FieldRow>
         <FieldRow label="Au">
-          <input
-            type="date"
-            className="field"
-            aria-label="Au"
-            value={toDay}
-            onChange={(e) => setToDay(e.target.value)}
-          />
+          <DateInput align="start" label="Au" value={toDay} onChange={setToDay} />
         </FieldRow>
         <FieldRow label="Note">
           <input

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import dayjs from 'dayjs';
 import { AlertTriangle, Flag } from 'lucide-react';
-import { Sheet, Segmented } from '@/components/ios';
+import { Sheet, Segmented, Switch } from '@/components/ios';
 import { NumberStepper } from '@/components/common/NumberStepper';
 import { buildBlock, type BlockInput, type Phase } from '@/lib/periodize';
 import { useCare } from '@/hooks/useCare';
@@ -186,21 +186,23 @@ export function RaceBlockSheet({
 
           <div style={{ padding: '8px 12px' }}>
             <span style={{ display: 'block', fontSize: 15, marginBottom: 8 }}>Séances clés</span>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }}>
+            {/* Pastilles à bascule, comme les filtres de la bibliothèque. */}
+            <div role="group" aria-label="Séances clés" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               {(['sweet spot', 'seuil', 'vo2', 'longue'] as const).map((s) => {
                 const labels: Record<typeof s, string> = { 'sweet spot': 'Sweet spot', seuil: 'Seuil', vo2: 'VO2', longue: 'Sortie longue' };
                 const isChecked = keySessions.includes(s);
                 return (
-                  <label key={s} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: canToggleSession(s) ? 'pointer' : 'not-allowed', opacity: canToggleSession(s) ? 1 : 0.5 }}>
-                    <input
-                      type="checkbox"
-                      checked={isChecked}
-                      onChange={() => toggleSession(s)}
-                      disabled={!canToggleSession(s)}
-                      style={{ width: 18, height: 18, cursor: canToggleSession(s) ? 'pointer' : 'not-allowed' }}
-                    />
-                    <span style={{ fontSize: 14 }}>{labels[s]}</span>
-                  </label>
+                  <button
+                    key={s}
+                    type="button"
+                    className={`chip pressable${isChecked ? ' active' : ''}`}
+                    aria-pressed={isChecked}
+                    disabled={!canToggleSession(s)}
+                    onClick={() => toggleSession(s)}
+                    style={{ opacity: canToggleSession(s) ? 1 : 0.5 }}
+                  >
+                    {labels[s]}
+                  </button>
                 );
               })}
             </div>
@@ -323,12 +325,7 @@ export function RaceBlockSheet({
                 Le reste est gardé en plan dans Séances, à appliquer quand tu veux : il s’ajustera mieux à ses sorties réelles.
               </div>
             </span>
-            <input
-              type="checkbox"
-              checked={sendTwoWeeksOnly}
-              onChange={(e) => setSendTwoWeeksOnly(e.target.checked)}
-              style={{ width: 18, height: 18, flex: 'none', marginTop: 2 }}
-            />
+            <Switch checked={sendTwoWeeksOnly} onChange={setSendTwoWeeksOnly} />
           </label>
           <button
             type="button"

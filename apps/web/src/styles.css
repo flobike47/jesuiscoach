@@ -1100,6 +1100,66 @@ html[data-nav='tab']::view-transition-old(root) { animation: 120ms ease-out both
   }
 }
 
+/* Date et heure lisibles (« lundi 21 décembre ») : le champ natif, invisible,
+   couvre la valeur et ouvre le sélecteur (roue sur iPhone) au toucher. */
+.picker-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.picker-field {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 44px;
+  color: var(--label-2);
+  text-align: right;
+}
+.picker-field.start {
+  justify-content: flex-start;
+  text-align: left;
+  color: var(--label);
+}
+.picker-field .picker-empty {
+  color: var(--label-3);
+}
+.picker-field input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  /* 16 px : iOS ne zoome pas sur le champ. */
+  font-size: 16px;
+}
+.picker-field:focus-within {
+  outline: 2px solid var(--tint);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+/* Coche ronde des listes à choix multiple (athlètes d'un groupe…). */
+.check-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1.5px solid var(--label-3);
+  color: #fff;
+  font-size: 14px;
+}
+.check-mark.on {
+  border: none;
+  background: var(--tint);
+}
+
 /* ============================================================================
  * Grand écran (≥ 1024 px : iPad paysage, ordinateur) — retours testeurs,
  * maquettes W, X, Y. Barre latérale à la place des onglets, pages élargies,

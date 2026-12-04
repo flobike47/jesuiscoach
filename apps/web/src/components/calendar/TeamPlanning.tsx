@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import dayjs from 'dayjs';
 import { Bed, ChevronLeft, ChevronRight } from 'lucide-react';
-import { Cell, Sheet, SkeletonList, Placeholder } from '@/components/ios';
+import { Avatar, Cell, CheckMark, Sheet, SkeletonList, Placeholder } from '@/components/ios';
 import { useTeamCalendar, useGroups, useGroupMutations } from '@/hooks/useTeamPlanning';
 import { useTeam } from '@/hooks/useCoach';
 import { useEventMutations } from '@/hooks/useCalendarData';
@@ -593,34 +593,30 @@ function GroupSheet({
       </div>
       <h3 className="section-header">Athlètes</h3>
       <div className="group">
-        {allAthletes.map((a) => (
-          <label
-            key={a.id}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 12,
-              padding: '12px',
-              cursor: 'pointer',
-              borderBottom: '1px solid var(--fill-2)',
-            }}
-          >
-            <input
-              type="checkbox"
-              checked={selected.has(a.id)}
-              onChange={(e) => {
-                const newSelected = new Set(selected);
-                if (e.target.checked) {
-                  newSelected.add(a.id);
-                } else {
-                  newSelected.delete(a.id);
-                }
-                setSelected(newSelected);
+        {allAthletes.map((a) => {
+          const on = selected.has(a.id);
+          return (
+            <button
+              key={a.id}
+              type="button"
+              role="checkbox"
+              aria-checked={on}
+              aria-label={a.name}
+              className="cell pressable"
+              style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', textAlign: 'left' }}
+              onClick={() => {
+                const next = new Set(selected);
+                if (on) next.delete(a.id);
+                else next.add(a.id);
+                setSelected(next);
               }}
-            />
-            {a.name}
-          </label>
-        ))}
+            >
+              <Avatar name={a.name} size={30} />
+              <span style={{ flex: 1 }}>{a.name}</span>
+              <CheckMark on={on} />
+            </button>
+          );
+        })}
       </div>
       <button
         type="button"

@@ -1,6 +1,7 @@
 import dayjs from 'dayjs';
 import { Repeat } from 'lucide-react';
 import { NumberStepper } from '@/components/common/NumberStepper';
+import { Switch } from '@/components/ios';
 import { RECURRENCE_MAX_WEEKS, SERIES_MAX_OCCURRENCES, WEEKDAY_NAMES, seriesDays } from '@/lib/recurrence';
 
 const LETTERS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
@@ -31,7 +32,7 @@ export function RepeatFields({ start, value, onChange }: { start: string; value:
             <Repeat size={16} aria-hidden />
             Répéter
           </span>
-          <input type="checkbox" role="switch" aria-label="Répéter" checked={value.on} onChange={(e) => onChange({ ...value, on: e.target.checked })} />
+          <Switch label="Répéter" checked={value.on} onChange={(on) => onChange({ ...value, on })} />
         </label>
       </div>
       {value.on && (

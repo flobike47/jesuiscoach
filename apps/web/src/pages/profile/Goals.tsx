@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import dayjs from 'dayjs';
-import { Cell, Page, Placeholder, Section, Segmented, Sheet } from '@/components/ios';
+import { Cell, DateRow, Page, Placeholder, Section, Segmented, Sheet } from '@/components/ios';
 import { Spinner } from '@/components/common/PageLoader';
 import { NumberStepper } from '@/components/common/NumberStepper';
 import { useProfileTarget } from '@/hooks/useProfileTarget';
@@ -146,7 +146,7 @@ function RaceSheet({ athleteId, race, onClose }: { athleteId: string; race: Race
     >
       <div className="group">
         <input className="field" aria-label="Nom de la compétition" placeholder="Nom" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} />
-        <input className="field" type="date" aria-label="Date de la compétition" value={date} onChange={(e) => setDate(e.target.value)} />
+        <DateRow title="Date" label="Date de la compétition" value={date} onChange={setDate} />
       </div>
       <h3 className="section-header">Priorité</h3>
       <Segmented<RacePriority>
@@ -251,7 +251,7 @@ function GoalSheet({ athleteId, goal, races, onClose }: { athleteId: string; goa
             </option>
           ))}
         </select>
-        <input className="field" type="date" aria-label="Échéance" value={dueDay} onChange={(e) => setDueDay(e.target.value)} />
+        <DateRow title="Échéance" label="Échéance" placeholder="Facultative" value={dueDay} onChange={setDueDay} />
         <select className="field" aria-label="Compétition liée" value={raceId} onChange={(e) => setRaceId(e.target.value)}>
           <option value="">Aucune compétition</option>
           {races.map((r) => (
