@@ -7,6 +7,7 @@ import { AthletePicker } from '@/components/calendar/AthletePicker';
 import { EditEventSheet, NewEventSheet } from '@/components/calendar/EventSheets';
 import { MonthPanel } from '@/components/calendar/MonthPanel';
 import { RestCard, RestRangeSheet, RestSheet } from '@/components/calendar/RestDay';
+import { TodayCard } from '@/components/calendar/TodayCard';
 import { BlockCopySheet } from '@/components/calendar/BlockCopySheet';
 import { TeamPlanning } from '@/components/calendar/TeamPlanning';
 import { TeamPlanningWide } from '@/components/calendar/TeamPlanningWide';
@@ -115,6 +116,19 @@ export function CalendarView({ fixed, account }: { fixed?: { id: string; title: 
   }, [events, from, to]);
 
   const selectedDay = today >= from && today <= to ? dayjs(today) : weekStart;
+
+  /** Reporter : la feuille s'ouvre sur le prochain jour libre (ni séance, ni repos prescrit, ni indisponibilité). */
+  const postpone = (e: AppEvent, key: string) => {
+    const busy = new Set([...events.filter((x) => x.category === 'WORKOUT').map((x) => x.start_date_local.slice(0, 10)), ...prescribedRestDays(events)]);
+    const nextDay = care.data ? nextFreeDay(key, busy, (day) => !isDayOpen(day, care.data!), 14) : null;
+    setEditing({ event: e });
+    setEditingInitialDate(nextDay);
+  };
+
+  // Carte « Aujourd'hui » (maquette T, athlète, téléphone) : la première séance du jour pas encore faite.
+  // Sur ordinateur, les sept colonnes montrent déjà le jour en entier.
+  const todayDay = fixed && !isWideScreen ? days.find((x) => x.key === today) : undefined;
+  const todayEvent = todayDay?.planned.find((e) => e.id == null || !doneIds.has(String(e.id)));
 
 
   const doCopyWeek = async () => {
@@ -240,12 +254,31 @@ export function CalendarView({ fixed, account }: { fixed?: { id: string; title: 
             </div>
           )}
 
+          {todayDay && todayEvent && (
+            <TodayCard
+              date={today}
+              event={todayEvent}
+              meetings={todayDay.meetings}
+              locked={todayEvent.createdBy === 'coach'}
+              onPostpone={() => postpone(todayEvent, today)}
+              onOpen={() => setEditing({ event: todayEvent, activityId: todayEvent.id != null ? activityByEvent[String(todayEvent.id)] : undefined })}
+              onOpenMeeting={(m) => setEditing({ event: m })}
+            />
+          )}
+
           {/* Une colonne par jour sur grand écran (styles.css, .week-days). */}
           <div className="week-days" style={{ display: 'flex', flexDirection: 'column', gap: 8, margin: '16px 0' }}>
-            {days.map(({ d, key, planned, meetings, races, notes, rests, done }) => {
+            {days.map((day) => {
+              // Aujourd'hui : ce que la carte montre déjà (sa séance, les débriefings) n'est pas répété dans la liste.
+              const inCard = day.key === today && todayEvent != null;
+              const { d, key, races, notes, rests, done } = day;
+              const planned = inCard ? day.planned.filter((e) => e !== todayEvent) : day.planned;
+              const meetings = inCard ? [] : day.meetings;
+              if (inCard && planned.length + races.length + notes.length + rests.length + done.length === 0) return null;
               const status = care.data ? dayStatus(key, care.data) : null;
               const isToday = key === today;
-              const hasEvents = planned.length > 0 || meetings.length > 0 || races.length > 0 || notes.length > 0 || rests.length > 0;
+              // La séance de la carte compte : pas de « Repos habituel » ni de « Ajouter » en grand ce jour-là.
+              const hasEvents = inCard || planned.length > 0 || meetings.length > 0 || races.length > 0 || notes.length > 0 || rests.length > 0;
 
               return (
                 <div key={key} className="week-day" style={{ display: 'grid', gridTemplateColumns: '44px minmax(0, 1fr) 36px', gap: 8, alignItems: 'start' }}>
@@ -330,17 +363,8 @@ export function CalendarView({ fixed, account }: { fixed?: { id: string; title: 
                           {missed && (
                             <button
                               type="button"
-                              onClick={() => {
-                                if (!care.data) return;
-                                // Proposer un jour sans autre séance ni repos prescrit (la feuille permet ensuite
-                                // de choisir n'importe quel jour, y compris un jour qui a déjà une séance).
-                                const busy = new Set([...events.filter((x) => x.category === 'WORKOUT').map((x) => x.start_date_local.slice(0, 10)), ...prescribedRestDays(events)]);
-                                const nextDay = nextFreeDay(key, busy, (day) => !isDayOpen(day, care.data), 14);
-                                if (nextDay) {
-                                  setEditing({ event: e });
-                                  setEditingInitialDate(nextDay);
-                                }
-                              }}
+                              // Un jour sans autre séance ni repos est proposé ; la feuille permet ensuite n'importe quel jour.
+                              onClick={() => postpone(e, key)}
                               className="planned-postpone"
                               style={{ background: 'none', border: 'none', color: 'var(--tint)', fontSize: 13, fontWeight: 600, cursor: 'pointer', padding: '0 12px', minHeight: 44 }}
                             >
