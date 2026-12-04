@@ -52,6 +52,8 @@ export function FeedbackForm({
     if (feeling == null && rpe == null && !note.trim()) return setError('Choisis ton ressenti, ton effort ou écris un mot.');
     try {
       await onSubmit({ feeling, rpe, note: note.trim() || null });
+      // Comme le BFF : la note enregistrée est sans espaces autour (sinon le formulaire resterait « modifié »).
+      setNote(note.trim());
     } catch (e) {
       setError((e as Error).message);
     }

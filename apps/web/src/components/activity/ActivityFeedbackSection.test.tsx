@@ -19,13 +19,17 @@ const mine = (feedback: ActivityFeedback | null) =>
 describe('ressenti sur sa sortie (athlète)', () => {
   it('saisi puis enregistré : ressenti, effort et note', async () => {
     mutation.mutateAsync.mockResolvedValue({ feedback: saved() });
-    mine(null);
+    const { rerender } = mine(null);
     fireEvent.pointerDown(screen.getByRole('radio', { name: 'Bien' }));
     fireEvent.pointerDown(screen.getByRole('radio', { name: '7' }));
     fireEvent.click(screen.getByText('Ajouter un mot'));
     fireEvent.change(screen.getByLabelText('Un mot pour ton coach'), { target: { value: '  Jambes lourdes ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(mutation.mutateAsync).toHaveBeenCalledWith({ feeling: 4, rpe: 7, note: 'Jambes lourdes' }));
+    // Le détail reçoit le ressenti enregistré : plus rien à enregistrer, l'état de l'envoi s'affiche.
+    rerender(<ActivityFeedbackSection athleteId="iB" activityId="a1" feedback={saved()} editable />);
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Enregistrer' })).not.toBeInTheDocument());
+    expect(screen.getByText(/aussi sur ta sortie Intervals.icu/)).toBeInTheDocument();
   });
 
   it('effort seul accepté ; rien du tout refusé', async () => {

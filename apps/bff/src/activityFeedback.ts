@@ -15,7 +15,7 @@ import {
 } from './db/repo.js';
 import { enforceQuota, QuotaExceeded } from './ratelimit.js';
 import { demoSource, sourceFor, type AthleteSource } from './sources.js';
-import type { IntervalsActivity } from './types.js';
+import type { ActivityPatch, IntervalsActivity } from './types.js';
 import { ProviderError } from './providers/http.js';
 import { NotFound } from './validation.js';
 
@@ -40,6 +40,23 @@ const validRpe = (rpe: number | null | undefined): number | null => (Number.isIn
 
 /** Le jeton permet-il de modifier une sortie ? (« ACTIVITY:WRITE », séparateur virgule ou espace) */
 export const canWriteActivities = (scope: string): boolean => scope.split(/[\s,]+/).includes('ACTIVITY:WRITE');
+
+/**
+ * Faut-il tenter l'écriture ? Scope inconnu (vide, non renvoyé à la connexion) :
+ * on essaie, et un refus 401/403 d'Intervals.icu demandera la reconnexion.
+ */
+const mayWriteActivities = (scope: string): boolean => scope.trim() === '' || canWriteActivities(scope);
+
+/**
+ * Champs à écrire : un ressenti ou un effort vide n'efface pas celui saisi
+ * depuis la montre ou Intervals.icu, sauf s'il venait de l'app (déjà envoyé).
+ */
+function patchOf(row: ActivityFeedbackRow): ActivityPatch {
+  const patch: ActivityPatch = {};
+  if (row.feeling != null || row.sentFeeling != null) patch.feel = row.feeling == null ? null : toIcuFeel(row.feeling);
+  if (row.rpe != null || row.sentRpe != null) patch.icu_rpe = row.rpe;
+  return patch;
+}
 
 /**
  * État de l'envoi à Intervals.icu :
@@ -125,7 +142,7 @@ async function sendFeedback(
     return { ...row, syncError };
   };
   if (origin === 'STRAVA') return fail('strava');
-  if (!canWriteActivities(await intervalsScopeOf(me.id))) return fail('scope');
+  if (!mayWriteActivities(await intervalsScopeOf(me.id))) return fail('scope');
   try {
     // Un PUT, puis le webhook « sortie modifiée » relit la liste : ~2 requêtes du quota Intervals.icu.
     await enforceQuota(me.id, 'activityFeedback');
@@ -134,7 +151,7 @@ async function sendFeedback(
     throw err;
   }
   try {
-    await src.updateActivity(me.athleteId, row.activityId, { feel: row.feeling == null ? null : toIcuFeel(row.feeling), icu_rpe: row.rpe });
+    await src.updateActivity(me.athleteId, row.activityId, patchOf(row));
   } catch (err) {
     const status = err instanceof ProviderError ? err.status : undefined;
     log.warn({ status, activityId: row.activityId }, 'ressenti : envoi à Intervals.icu refusé');
@@ -154,7 +171,7 @@ const PENDING_MAX = 10;
  */
 export async function sendPendingFeedback(me: Pick<AuthUser, 'id' | 'athleteId'>, log: FastifyBaseLogger): Promise<number> {
   if (config.demoMode) return 0;
-  if (!canWriteActivities(await intervalsScopeOf(me.id))) return 0;
+  if (!mayWriteActivities(await intervalsScopeOf(me.id))) return 0;
   const rows = await pendingActivityFeedback(me.id, new Date(Date.now() - PENDING_DAYS * 24 * 60 * 60 * 1000), PENDING_MAX);
   if (rows.length === 0) return 0;
   const src = await sourceFor(me.athleteId);
