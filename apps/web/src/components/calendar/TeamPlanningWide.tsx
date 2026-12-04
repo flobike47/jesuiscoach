@@ -541,6 +541,7 @@ export function TeamPlanningWide() {
       {adding && (
         <NewEventSheet
           athleteId={adding.athleteId}
+          athleteName={athletes.find((x) => x.id === adding.athleteId)?.name}
           weekStart={startOfWeek(dayjs(adding.date))}
           defaultDay={dayjs(adding.date)}
           allowRest

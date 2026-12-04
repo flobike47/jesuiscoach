@@ -254,6 +254,10 @@ interface SheetProps {
   action?: ReactNode;
   /** Dans la page (colonne de droite sur grand écran) : ni fond, ni geste, ni portail. */
   inline?: boolean;
+  /** Bouton de gauche à la place d'« Annuler » (« ‹ Séance » : retour à l'étape d'avant). */
+  leading?: ReactNode;
+  /** Pied fixe sous le contenu qui défile : bouton principal (« Ajouter 6 séances »). */
+  footer?: ReactNode;
   children: ReactNode;
 }
 
@@ -263,7 +267,7 @@ interface SheetProps {
  * Sur grand écran : dialogue centré (styles.css), sans geste, le focus y reste.
  * `inline` : rendue dans la page (éditeur en colonne de droite) ; Échap la ferme aussi.
  */
-export function Sheet({ open, onClose, title, action, inline, children }: SheetProps) {
+export function Sheet({ open, onClose, title, action, inline, leading, footer, children }: SheetProps) {
   const [node, setNode] = useState<HTMLDivElement | null>(null);
   const reducedMotion = usePrefersReducedMotion();
   const wide = useWide();
@@ -324,13 +328,16 @@ export function Sheet({ open, onClose, title, action, inline, children }: SheetP
     return (
       <section className="sheet-inline" aria-label={title}>
         <div className="sheet-header">
-          <button type="button" onClick={onClose} style={{ color: 'var(--tint)', justifySelf: 'start', minHeight: 44 }}>
-            Fermer
-          </button>
+          {leading ?? (
+            <button type="button" onClick={onClose} style={{ color: 'var(--tint)', justifySelf: 'start', minHeight: 44 }}>
+              Fermer
+            </button>
+          )}
           <span className="headline">{title}</span>
           <div>{action}</div>
         </div>
         <div className="sheet-body">{children}</div>
+        {footer && <div className="sheet-footer">{footer}</div>}
       </section>
     );
   }
@@ -340,13 +347,16 @@ export function Sheet({ open, onClose, title, action, inline, children }: SheetP
       <div ref={setNode} className="sheet" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}>
         <span className="sheet-grabber" aria-hidden />
         <div className="sheet-header">
-          <button type="button" onClick={onClose} style={{ color: 'var(--tint)', justifySelf: 'start', minHeight: 44 }}>
-            Annuler
-          </button>
+          {leading ?? (
+            <button type="button" onClick={onClose} style={{ color: 'var(--tint)', justifySelf: 'start', minHeight: 44 }}>
+              Annuler
+            </button>
+          )}
           <span className="headline">{title}</span>
           <div>{action}</div>
         </div>
         <div className="sheet-body">{children}</div>
+        {footer && <div className="sheet-footer">{footer}</div>}
       </div>
     </>,
     document.body,
