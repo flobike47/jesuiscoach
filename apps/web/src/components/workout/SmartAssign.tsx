@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import dayjs from 'dayjs';
-import { Avatar } from '@/components/ios';
+import { Avatar, Switch } from '@/components/ios';
 import { AthletePicker } from '@/components/workout/AthletePicker';
 import { useAssignSuggest } from '@/hooks/useCare';
 import { useGroups } from '@/hooks/useTeamPlanning';
@@ -263,7 +263,7 @@ export function SmartAssign({
         </div>
         <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 44, fontSize: 15 }}>
           Prévenir les athlètes
-          <input type="checkbox" role="switch" checked={notify} onChange={(e) => setNotify(e.target.checked)} style={{ width: 22, height: 22, accentColor: 'var(--green)' }} />
+          <Switch checked={notify} onChange={setNotify} />
         </label>
 
         <button

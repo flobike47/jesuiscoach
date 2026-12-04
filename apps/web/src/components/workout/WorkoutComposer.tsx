@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import dayjs from 'dayjs';
 import { ChevronLeft, Trash2 } from 'lucide-react';
-import { Segmented, Sheet } from '@/components/ios';
+import { DateRow, Segmented, Sheet } from '@/components/ios';
 import { AthletePicker } from '@/components/workout/AthletePicker';
 import { SmartAssign } from '@/components/workout/SmartAssign';
 import { StructureEditor, WorkoutSummary } from '@/components/workout/StructureEditor';
@@ -279,7 +279,7 @@ export function WorkoutComposer({
           <>
           <h3 className="section-header">Envoyer</h3>
           <div className="group">
-            <input type="date" className="field" aria-label="Date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <DateRow title="Date" label="Date" value={date} onChange={setDate} required />
           </div>
           <AthletePicker athletes={athletes} selected={selected} onChange={setSelected} />
           {results.some((r) => r.warnings.length) && (

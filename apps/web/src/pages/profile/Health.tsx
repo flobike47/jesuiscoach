@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import dayjs from 'dayjs';
-import { Cell, Page, Placeholder, Section, Sheet } from '@/components/ios';
+import { Cell, DateInput, Page, Placeholder, Section, Sheet } from '@/components/ios';
 import { Spinner } from '@/components/common/PageLoader';
 import { useProfileTarget } from '@/hooks/useProfileTarget';
 import { useCare, useDeleteInjury, useHealthConsent, useSaveEquipment, useSaveInjury } from '@/hooks/useCare';
@@ -274,10 +274,10 @@ function InjurySheet({ athleteId, injury, onClose }: { athleteId: string; injury
           <input className="field" aria-label="Titre" value={title} maxLength={120} placeholder="Tendinite genou" onChange={(e) => setTitle(e.target.value)} />
         </FieldRow>
         <FieldRow label="Début">
-          <input type="date" className="field" aria-label="Début" value={startedOn} onChange={(e) => setStartedOn(e.target.value)} />
+          <DateInput align="start" label="Début" value={startedOn} onChange={setStartedOn} />
         </FieldRow>
         <FieldRow label="Fin estimée">
-          <input type="date" className="field" aria-label="Fin estimée" value={expectedEnd} onChange={(e) => setExpectedEnd(e.target.value)} />
+          <DateInput align="start" label="Fin estimée" placeholder="Facultative" value={expectedEnd} onChange={setExpectedEnd} />
         </FieldRow>
       </div>
 

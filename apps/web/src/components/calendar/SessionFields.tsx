@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import { Bike, Dumbbell, Ellipsis, Flag, Footprints, MessageSquare, Moon, PersonStanding, StickyNote, Waves } from 'lucide-react';
 import { NumberStepper } from '@/components/common/NumberStepper';
+import { TimeInput } from '@/components/ios';
 import { EFFORT_LABELS, SESSION_SPORT_LABELS, type SessionSport } from '@/lib/sessionType';
 
 /**
@@ -96,19 +97,15 @@ export function EntryTypePicker({ value, onChange, choices }: { value: EntryChoi
 export function TimeField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
     <div className="group" style={{ marginTop: 12 }}>
-      <label className="cell" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+      <div className="cell picker-row">
         <span>Heure</span>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <input type="time" aria-label="Heure (facultative)" value={value} onChange={(e) => onChange(e.target.value)} style={{ background: 'transparent', border: 0, color: 'var(--label-2)', font: 'inherit', textAlign: 'right' }} />
-          {value ? (
-            <button type="button" onClick={() => onChange('')} style={{ color: 'var(--tint)', fontSize: 15, minHeight: 44 }}>
-              Effacer
-            </button>
-          ) : (
-            <span className="footnote secondary">facultative</span>
-          )}
-        </span>
-      </label>
+        <TimeInput label="Heure (facultative)" placeholder="facultative" value={value} onChange={onChange} />
+        {value && (
+          <button type="button" onClick={() => onChange('')} style={{ color: 'var(--tint)', fontSize: 15, minHeight: 44 }}>
+            Effacer
+          </button>
+        )}
+      </div>
     </div>
   );
 }

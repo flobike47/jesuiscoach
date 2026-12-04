@@ -94,3 +94,10 @@ export function dayShort(dateIso: string): string {
   const days = ['di', 'lu', 'ma', 'me', 'je', 've', 'sa'];
   return days[dayOfWeek];
 }
+
+/** « lundi 21 décembre », avec l'année si ce n'est pas l'année en cours (ou si demandé). */
+export function formatDateLong(iso: string, withYear = false): string {
+  const d = dayjs(iso);
+  if (!iso || !d.isValid()) return '';
+  return d.format(withYear || d.year() !== dayjs().year() ? 'dddd D MMMM YYYY' : 'dddd D MMMM');
+}

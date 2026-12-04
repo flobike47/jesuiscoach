@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Trash2 } from 'lucide-react';
-import { Cell, Page, Placeholder, Section, Segmented, Sheet } from '@/components/ios';
+import { Cell, Page, Placeholder, Section, Segmented, Sheet, Switch } from '@/components/ios';
 import { NumberStepper } from '@/components/common/NumberStepper';
 import { PageLoader } from '@/components/common/PageLoader';
 import { useProfileTarget } from '@/hooks/useProfileTarget';
@@ -416,9 +416,9 @@ function AddTestSheet({ athleteId, onClose }: { athleteId: string; onClose: () =
       </div>
       {meta.applicable && (
         <div className="group">
-          <label className="cell" style={{ cursor: 'pointer' }}>
-            <input type="checkbox" checked={apply} onChange={(e) => setApply(e.target.checked)} />
-            <span style={{ flex: 1, marginLeft: 10 }}>Mettre à jour mon profil avec ce résultat</span>
+          <label className="cell" style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <span>Mettre à jour mon profil avec ce résultat</span>
+            <Switch checked={apply} onChange={setApply} />
           </label>
         </div>
       )}

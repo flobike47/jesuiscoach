@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import dayjs from 'dayjs';
 import { Bed } from 'lucide-react';
-import { Sheet } from '@/components/ios';
+import { DateRow, Sheet, Switch } from '@/components/ios';
 import { DayPicker } from '@/components/calendar/EventSheets';
 import { useEventMutations, useRestRange } from '@/hooks/useCalendarData';
 import { PRESCRIBED_REST_LABEL, restDetail } from '@/lib/restDay';
@@ -138,14 +138,8 @@ export function RestRangeSheet({ athleteId, athleteName, defaultFrom, events, on
     <Sheet open onClose={onClose} title="Prescrire du repos">
       {athleteName && <p className="footnote secondary" style={{ margin: '0 4px 10px' }}>Pour {athleteName}</p>}
       <div className="group">
-        <label className="cell" style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-          <span>Du</span>
-          <input type="date" aria-label="Du" value={from} onChange={(e) => e.target.value && setFrom(e.target.value)} style={{ background: 'transparent', border: 0, color: 'var(--label-2)', font: 'inherit' }} />
-        </label>
-        <label className="cell" style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-          <span>Au</span>
-          <input type="date" aria-label="Au" value={to} onChange={(e) => e.target.value && setTo(e.target.value)} style={{ background: 'transparent', border: 0, color: 'var(--label-2)', font: 'inherit' }} />
-        </label>
+        <DateRow title="Du" label="Du" value={from} onChange={setFrom} required />
+        <DateRow title="Au" label="Au" value={to} onChange={setTo} required />
       </div>
       <div className="group" style={{ marginTop: 12 }}>
         <input className="field" aria-label="Motif" placeholder="Motif (ex. coupure de Noël)" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={4000} />
@@ -156,7 +150,7 @@ export function RestRangeSheet({ athleteId, athleteName, defaultFrom, events, on
             <span>Retirer les séances prévues</span>
             <span className="footnote secondary">sinon elles restent, à côté du repos</span>
           </span>
-          <input type="checkbox" role="switch" aria-label="Retirer les séances prévues" checked={replace} onChange={(e) => setReplace(e.target.checked)} />
+          <Switch label="Retirer les séances prévues" checked={replace} onChange={setReplace} />
         </label>
       </div>
       {replace && planned.length > 0 && (
