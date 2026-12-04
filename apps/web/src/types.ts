@@ -104,7 +104,10 @@ export interface AthleteOverview {
 export interface TodayView {
   today: string;
   name: string;
+  /** FTP vélo. */
   ftp: number | null;
+  /** FTP de chaque sport qui en a une (course : capteur de puissance). */
+  ftpBySport?: { Ride: number | null; Run: number | null };
   workouts: PlannedEvent[];
   activitiesToday: Activity[];
   doneEventIds: string[];
@@ -208,6 +211,8 @@ export interface IntervalView {
   weightedWatts: number | null;
   heartrate: number | null;
   cadence: number | null;
+  /** Vitesse moyenne en m/s (allure en course et natation). */
+  speed?: number | null;
   zone: number | null;
 }
 
@@ -217,6 +222,8 @@ export interface ActivityView {
     name: string;
     date: string;
     type: string | null;
+    /** Vélo, course, natation ; null pour les autres activités. */
+    sport?: 'Ride' | 'Run' | 'Swim' | null;
     movingTime: number | null;
     distance: number | null;
     elevation: number | null;
@@ -225,6 +232,9 @@ export interface ActivityView {
     averageWatts: number | null;
     intensity: number | null;
     heartrate: number | null;
+    /** Vitesse moyenne en m/s. */
+    averageSpeed?: number | null;
+    cadence?: number | null;
     decoupling: number | null;
     ftp: number | null;
   };

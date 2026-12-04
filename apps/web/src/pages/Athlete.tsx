@@ -12,6 +12,7 @@ import { useGoals } from '@/hooks/useCalendarData';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { PullIndicator } from '@/components/common/PullIndicator';
 import { formatDuration, formatKm, relativeDay, formatLoad } from '@/lib/format';
+import { keyFigure } from '@/lib/activityMetrics';
 import { METRIC_COLORS } from '@/theme';
 import { RaceBlockSheet } from '@/components/calendar/RaceBlockSheet';
 import { nextRace } from '@/lib/raceWeeks';
@@ -209,7 +210,7 @@ export function AthleteView({ id, back, title, account }: { id: string | undefin
                   subtitle={
                     <span className="tabular-nums">
                       {relativeDay(a.start_date_local)} · {formatDuration(a.moving_time)} · {formatKm(a.distance)}
-                      {a.icu_weighted_avg_watts ? ` · ${a.icu_weighted_avg_watts} W` : ''}
+                      {keyFigure(a).value !== '–' ? ` · ${keyFigure(a).value}` : ''}
                     </span>
                   }
                   detail={formatLoad(a.icu_training_load) !== '–' ? <span aria-label={`Charge ${a.icu_training_load}`}>{formatLoad(a.icu_training_load)}</span> : undefined}

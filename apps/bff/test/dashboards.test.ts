@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activityView, downsampleStreams, mondayOf, powerView, zonesView } from '../src/lib/dashboards.js';
+import { activityView, downsampleStreams, mondayOf, powerView, zonesView, speedOf } from '../src/lib/dashboards.js';
 import type { IntervalsActivity, IntervalsAthlete, IntervalsPowerCurve } from '../src/types.js';
 
 const ATHLETE: IntervalsAthlete = {
@@ -141,9 +141,37 @@ describe('activityView', () => {
     );
     expect(v.activity).toMatchObject({ intensity: 0.9, weightedWatts: 221, elevation: 521 });
     expect(v.intervals).toEqual([
-      { label: 'Intervalle 1', start: 400, end: 1000, duration: 600, watts: 252, weightedWatts: null, heartrate: 162, cadence: null, zone: 4 },
+      { label: 'Intervalle 1', start: 400, end: 1000, duration: 600, watts: 252, weightedWatts: null, heartrate: 162, cadence: null, speed: null, zone: 4 },
     ]);
     expect(v.powerZones).toEqual([0, 1200, 0, 0, 0, 0, 0]);
     expect(v.hrZones).toBeNull();
+    expect(v.activity.sport).toBeNull();
+  });
+
+  it('donne le sport, l’allure (vitesse moyenne) et la cadence d’une course', () => {
+    const v = activityView(
+      {
+        id: 'r1',
+        start_date_local: '2026-11-24T07:00:00',
+        type: 'TrailRun',
+        moving_time: 3000,
+        distance: 10_000,
+        average_cadence: 84.4,
+        icu_intervals: [{ type: 'WORK', start_index: 0, end_index: 10, moving_time: 240, distance: 1000 }],
+      },
+      downsampleStreams([]),
+    );
+    expect(v.activity).toMatchObject({ sport: 'Run', averageSpeed: 3.333, cadence: 84 });
+    expect(v.intervals[0].speed).toBe(4.167);
+  });
+});
+
+describe('speedOf', () => {
+  it('prend la vitesse d’Intervals.icu, sinon distance / temps, sinon null', () => {
+    expect(speedOf(3.5, 1000, 100)).toBe(3.5);
+    expect(speedOf(null, 1000, 250)).toBe(4);
+    expect(speedOf(0, 0, 250)).toBeNull();
+    expect(speedOf(null, 1000, 0)).toBeNull();
+    expect(speedOf(undefined, null, null)).toBeNull();
   });
 });

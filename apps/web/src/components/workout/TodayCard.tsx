@@ -39,6 +39,7 @@ export function TodayWorkoutCard({ workout, activity, ftp, sport = 'Ride', athle
   const comparison = detail.data ? compareBlocks(parseWorkout(workout.description ?? ''), ftp, detail.data.intervals) : null;
   const steps = parseWorkout(workout.description ?? '');
   const stats = workoutStats(steps);
+  const usesPower = steps.some((s) => s.target === 'power');
 
   // Utilise les blocs pour préserver la structure des répétitions
   const blocks = textToBlocks(workout.description ?? '');
@@ -232,8 +233,8 @@ export function TodayWorkoutCard({ workout, activity, ftp, sport = 'Ride', athle
                 fontSize: 15,
                 fontVariantNumeric: 'tabular-nums',
                 paddingTop: 9,
-                paddingBottom: 9,
-                borderBottom: '0.5px solid var(--separator)',
+                paddingBottom: usesPower ? 9 : 0,
+                borderBottom: usesPower ? '0.5px solid var(--separator)' : undefined,
               }}
             >
               <span>Charge</span>
@@ -245,7 +246,8 @@ export function TodayWorkoutCard({ workout, activity, ftp, sport = 'Ride', athle
               </span>
             </div>
 
-            {/* Puissance pondérée */}
+            {/* Puissance pondérée : seulement pour une séance à la puissance (pas pour une course à l'allure). */}
+            {usesPower && (
             <div
               style={{
                 display: 'grid',
@@ -264,6 +266,7 @@ export function TodayWorkoutCard({ workout, activity, ftp, sport = 'Ride', athle
                 {activity?.icu_weighted_avg_watts ? `${activity.icu_weighted_avg_watts} W` : '–'}
               </span>
             </div>
+            )}
           </div>
         </>
       )}

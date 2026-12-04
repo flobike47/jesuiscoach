@@ -86,7 +86,9 @@ export default function Today() {
             const activity = list.length === 1 ? data.activitiesToday[0] : k >= 0 ? data.activitiesToday[k] : undefined;
             const time = eventTime(w);
             if (isEndurance(sport)) {
-              return <TodayWorkoutCard key={String(w.id ?? i)} workout={w} activity={activity} ftp={data.ftp} sport={sport} athleteId={me.data?.athleteId} />;
+              // FTP du sport de la séance : jamais la FTP vélo pour une course ou une natation.
+              const ftp = sport === 'Ride' ? data.ftp : sport === 'Run' ? (data.ftpBySport?.Run ?? null) : null;
+              return <TodayWorkoutCard key={String(w.id ?? i)} workout={w} activity={activity} ftp={ftp} sport={sport} athleteId={me.data?.athleteId} />;
             }
             // Renfo, mobilité, autre : des consignes en texte, pas de paliers à suivre.
             return (

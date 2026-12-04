@@ -51,4 +51,13 @@ describe('summarizeBlocks', () => {
     // Troisième bloc : calme
     expect(summaries[2].target).toContain('W');
   });
+
+  it('course à l’allure : jamais de watts, même avec une FTP', () => {
+    const summaries = summarizeBlocks(textToBlocks('- 10m 70-80% Pace\n\n5x\n- 3m 105% Pace\n- 2m 70% Pace'), 250);
+    expect(summaries.map((b) => b.target)).toEqual(['70–80% allure seuil', '105% allure seuil']);
+  });
+
+  it('cible cardio : en % de la FC seuil', () => {
+    expect(summarizeBlocks(textToBlocks('- 20m 85% LTHR'), 250)[0].target).toBe('85% FC seuil');
+  });
 });

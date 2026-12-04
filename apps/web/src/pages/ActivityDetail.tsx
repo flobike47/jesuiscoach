@@ -6,7 +6,8 @@ import { Cell, MetricGrid, Page, Placeholder, Section, SkeletonList } from '@/co
 import { ZoneBar } from '@/components/common/ZoneBar';
 import { useActivityDetail } from '@/hooks/useCoach';
 import { useAthleteBack } from '@/hooks/useAthleteBack';
-import { formatClock, formatDuration, formatHours, formatKm, formatLoad, formatIntensity } from '@/lib/format';
+import { activityTiles, intervalFigures } from '@/lib/activityMetrics';
+import { formatClock, formatHours } from '@/lib/format';
 import { ZONE_COLORS } from '@/theme';
 import type { ActivityView } from '@/types';
 
@@ -47,16 +48,8 @@ function Detail({ view }: { view: ActivityView }) {
   return (
     <>
       <div className="card">
-        <MetricGrid
-          items={[
-            { label: 'Durée', value: formatDuration(a.movingTime) },
-            { label: 'Distance', value: formatKm(a.distance) },
-            { label: 'D+', value: a.elevation != null ? `${a.elevation} m` : '–' },
-            { label: 'Charge', value: formatLoad(a.load) },
-            { label: 'P. pondérée', value: a.weightedWatts != null ? `${a.weightedWatts} W` : '–' },
-            { label: 'Intensité', value: formatIntensity(a.intensity) },
-          ]}
-        />
+        {/* Chiffres du sport de la sortie : pas de watts pour une course ou une natation. */}
+        <MetricGrid items={activityTiles(a)} />
       </div>
 
       {hasCurves ? (
@@ -114,11 +107,7 @@ function Detail({ view }: { view: ActivityView }) {
               key={i}
               title={<span className="tabular-nums">{`${i + 1} · ${formatClock(iv.duration)}`}</span>}
               detail={
-                <span className="tabular-nums">
-                  {[iv.watts != null ? `${iv.watts} W` : null, iv.heartrate != null ? `${iv.heartrate} bpm` : null, iv.zone != null ? `Z${iv.zone}` : null]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </span>
+                <span className="tabular-nums">{intervalFigures(iv, a.type)}</span>
               }
             />
           ))}

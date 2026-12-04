@@ -8,6 +8,17 @@ export function formatDuration(seconds: number | null | undefined): string {
   return m === 60 ? `${h + 1}:00` : `${h}:${String(m).padStart(2, '0')}`;
 }
 
+/**
+ * Vitesse (m/s) → allure : « 4:52 /km » en course, « 1:45 /100 m » en
+ * natation ; « – » si la vitesse est inconnue ou trop lente pour être une allure.
+ */
+export function formatPace(speed: number | null | undefined, per: 'km' | '100m'): string {
+  if (!speed || !(speed > 0)) return '–';
+  const secs = Math.round((per === 'km' ? 1000 : 100) / speed);
+  if (secs >= 3600) return '–';
+  return `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')} /${per === 'km' ? 'km' : '100 m'}`;
+}
+
 /** Distance en mètres → « 48 km ». */
 export function formatKm(meters: number | null | undefined): string {
   return meters ? `${Math.round(meters / 1000)} km` : '–';
