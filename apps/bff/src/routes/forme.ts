@@ -26,7 +26,7 @@ export async function registerFormeRoutes(app: FastifyInstance) {
     const id = req.params.id;
     if (!ATHLETE_ID_RE.test(id)) throw new BadRequest('id invalide');
     await assertCanView(me, id);
-    return formeOf(id);
+    return formeOf(id, new Date(), (err) => req.log.warn({ err }, 'séance prévue illisible : écran Récupération sans elle'));
   });
 
   /**
