@@ -125,8 +125,8 @@ describe('checkOverreaching', () => {
     const notify = vi.fn(async () => undefined);
     expect(await checkOverreaching(await targetB(), source(wellness(3)), notify, NOW, open)).toBe(true);
     expect(notify).toHaveBeenCalledTimes(2);
-    expect(notify.mock.calls[0]).toEqual([[USER_B], expect.objectContaining({ url: 'forme' })]);
-    expect(notify.mock.calls[1]).toEqual([[USER_A], expect.objectContaining({ url: 'athletes/iB/forme' })]);
+    expect(notify.mock.calls[0]).toEqual([[USER_B], expect.objectContaining({ url: 'recuperation' })]);
+    expect(notify.mock.calls[1]).toEqual([[USER_A], expect.objectContaining({ url: 'athletes/iB/recuperation' })]);
   });
 
   it('récupération normale : pas de notification', async () => {

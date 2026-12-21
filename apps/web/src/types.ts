@@ -55,11 +55,11 @@ export interface AthleteSummary {
   plannedDone: number;
   plannedTotal: number;
   alerts: Alert[];
-  /** Récupération du jour (onglet Forme) ; null sans accord santé ou sans mesure. Absent des anciennes réponses. */
+  /** Récupération du jour (onglet Récupération) ; null sans accord santé ou sans mesure. Absent des anciennes réponses. */
   recovery?: RecoveryBadge | null;
 }
 
-/* ---------- Onglet Forme (récupération, sommeil, charge) ---------- */
+/* ---------- Onglet Récupération (récupération, ressenti, sommeil, charge) ---------- */
 
 export type RecoveryStatus = 'green' | 'yellow' | 'red';
 
@@ -96,13 +96,48 @@ export interface SleepSummary {
   nights: number;
 }
 
+/** Ressenti du matin, de 1 (meilleure valeur) à 4 (moins bonne) ; null = pas répondu. */
+export interface MorningAnswers {
+  soreness: number | null;
+  fatigue: number | null;
+  stress: number | null;
+  mood: number | null;
+  motivation: number | null;
+}
+
+export interface MorningCheckin extends MorningAnswers {
+  day: string;
+  note: string | null;
+}
+
+export type RecommendationReason =
+  | 'overreaching'
+  | 'recovery-red'
+  | 'recovery-yellow'
+  | 'recovery-green-tired'
+  | 'recovery-green'
+  | 'no-data'
+  | 'form-low'
+  | 'form-tired'
+  | 'form-fresh';
+
+export interface Recommendation {
+  level: 'rest' | 'easy' | 'moderate' | 'hard';
+  /** Raison du conseil : le texte (athlète ou coach) est écrit par lib/forme.ts. */
+  reason: RecommendationReason;
+  formOnly: boolean;
+  /** Ressenti du matin mauvais : il confirme le conseil, ou le baisse d'un cran (`downgraded`). */
+  feeling: boolean;
+  downgraded: boolean;
+}
+
 export interface FormeView {
   date: string;
   healthConsent: boolean;
   recovery: Recovery | null;
   sleep: SleepSummary | null;
   load: { today: number; last7: number; fitness: number | null; fatigue: number | null; form: number | null; source: 'app' | 'intervals' };
-  recommendation: { level: 'rest' | 'easy' | 'moderate' | 'hard'; title: string; text: string; formOnly: boolean };
+  recommendation: Recommendation;
   alert: { code: 'overreaching'; since: string; text: string } | null;
   calibration: { days: number; needed: number };
   history: Array<{
@@ -114,6 +149,10 @@ export interface FormeView {
     sleepSecs: number | null;
     load: number;
   }>;
+  /** Ressenti du jour et des 7 derniers matins (vides sans accord santé). */
+  morning: { today: MorningCheckin | null; days: MorningCheckin[] };
+  /** Séances prévues aujourd'hui (noms) et repos prescrit par le coach. */
+  planned: { workouts: string[]; rest: boolean };
 }
 
 export interface Activity {
@@ -180,6 +219,9 @@ export interface TodayView {
   week: Array<{ date: string; planned: string[]; load: number; done: boolean }>;
   form: { fitness: number; fatigue: number; form: number };
   checkin: Checkin | null;
+  /** Accord santé : le matin, la carte de ressenti est celle de l'onglet Récupération. */
+  healthConsent?: boolean;
+  morning?: MorningCheckin | null;
 }
 
 export interface FeedItem {

@@ -8,7 +8,7 @@ import type { AthleteSource } from '../sources.js';
 import type { Notify } from './sync.js';
 
 /**
- * Alerte de surmenage (onglet Forme), vérifiée pendant la synchro.
+ * Alerte de surmenage (onglet Récupération), vérifiée pendant la synchro.
  *
  * Budget : au plus une vérification toutes les 4 h par athlète ; la wellness
  * lue est celle de l'écran Équipe (même clé de cache), donc souvent sans
@@ -41,13 +41,13 @@ export async function checkOverreaching(target: SyncTarget, source: AthleteSourc
   const alert = overreachingOf(wellnessDays(wellness, true), today);
   if (!alert) return false;
   if (!(await gate(`forme:alert:${target.id}`, ALERT_SILENCE_SECS))) return false;
-  await notify([target.id], { title: 'Récupération : à surveiller', body: alert.text, url: 'forme', tag: `forme-${target.id}` });
+  await notify([target.id], { title: 'Récupération : à surveiller', body: alert.text, url: 'recuperation', tag: `forme-${target.id}` });
   const coaches = await coachesOf(target.id);
   if (coaches.length) {
     await notify(coaches, {
       title: `${target.name} : surmenage possible`,
       body: alert.text,
-      url: `athletes/${encodeURIComponent(id)}/forme`,
+      url: `athletes/${encodeURIComponent(id)}/recuperation`,
       tag: `forme-${target.id}`,
     });
   }

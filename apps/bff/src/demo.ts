@@ -176,7 +176,7 @@ function simulate(k: number, now: Date): DemoAthlete {
 }
 
 /**
- * HRV, FC au repos et durée de nuit simulées (onglet Forme). Tirage séparé :
+ * HRV, FC au repos et durée de nuit simulées (onglet Récupération). Tirage séparé :
  * sorties et forme ne changent pas. Variété voulue : Hugo (k = 6) en
  * surmenage sur les 4 derniers jours ; k = 5 sans HRV (montre qui ne la
  * transmet pas) : récupération calculée sur la FC au repos et le sommeil.

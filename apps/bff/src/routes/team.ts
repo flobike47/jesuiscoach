@@ -75,7 +75,7 @@ export async function registerTeamRoutes(app: FastifyInstance) {
         ]);
         const store = await storeOf(id, src, now);
         const app = store ? await appFitness(store, daysAgo(now, 90), isoDay(now), wellness) : null;
-        // Récupération du jour (onglet Forme) : même wellness, aucune lecture en plus ; null sans accord santé.
+        // Récupération du jour (onglet Récupération) : même wellness, aucune lecture en plus ; null sans accord santé.
         const loads = app ? new Map(app.days.map((d) => [d.date, d.load])) : loadsOfActivities(activities);
         const recovery = recoveryBadge(wellness, loads, (await healthConsent(id)) != null, isoDay(now));
         return { ...summarize(info, app?.wellness ?? wellness, activities, events, now), source: app ? ('app' as const) : ('intervals' as const), recovery };

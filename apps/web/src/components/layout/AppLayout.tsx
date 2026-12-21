@@ -22,7 +22,7 @@ const ATHLETE_TABS: Tab[] = [
   { to: '/', label: "Aujourd'hui", icon: Sun, end: true },
   { to: '/plan', label: 'Calendrier', icon: CalendarDays },
   { to: '/progres', label: 'Progrès', icon: LineChart },
-  { to: '/forme', label: 'Forme', icon: HeartPulse },
+  { to: '/recuperation', label: 'Récupération', icon: HeartPulse },
 ];
 
 /** Coque de l'app : contenu + barre d'onglets translucide (le contenu défile dessous). */

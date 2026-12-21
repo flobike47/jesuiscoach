@@ -1,7 +1,7 @@
 import axios, { type AxiosInstance } from 'axios';
 import { runtimeConfig } from '@/lib/runtimeConfig';
 import type { PushTestReport } from '@/lib/push';
-import type { ActivityFeedback, Checkin, TodayView, PlannedEvent, AthleteOverview, AthleteSummary, FormeView, CalendarRange, FeedItem, Me, PublicStatus, PowerView, ZonesView, ActivityView, LibraryFolder, TrainingPlan, PlanWorkout, ApplyPlanResult, SetupStatus, SavedWorkout, Sport } from '@/types';
+import type { ActivityFeedback, Checkin, MorningCheckin, TodayView, PlannedEvent, AthleteOverview, AthleteSummary, FormeView, CalendarRange, FeedItem, Me, PublicStatus, PowerView, ZonesView, ActivityView, LibraryFolder, TrainingPlan, PlanWorkout, ApplyPlanResult, SetupStatus, SavedWorkout, Sport } from '@/types';
 
 /**
  * Client unique vers le BFF. Toutes les requêtes portent le jeton de session
@@ -128,7 +128,7 @@ export const api = {
   team: () => get<{ athletes: AthleteSummary[]; errors: Array<{ id: string; error: string }> }>('/team'),
   feed: () => get<{ items: FeedItem[] }>('/feed'),
   athleteOverview: (id: string) => get<AthleteOverview>(`/athletes/${encodeURIComponent(id)}/overview`),
-  /** Onglet Forme : récupération, sommeil, charge et conseil du jour. */
+  /** Onglet Récupération : récupération, ressenti, sommeil, charge et conseil du jour. */
   forme: (id: string) => get<FormeView>(`/athletes/${encodeURIComponent(id)}/forme`),
   power: (id: string) => get<PowerView>(`/athletes/${encodeURIComponent(id)}/power`),
   zones: (id: string, weeks = 8) => get<ZonesView>(`/athletes/${encodeURIComponent(id)}/zones`, { weeks }),
@@ -159,6 +159,8 @@ export const api = {
   deleteAccount: () => del<{ ok: true }>('/me'),
   today: () => get<TodayView>('/me/today'),
   saveCheckin: (body: Checkin) => post<{ checkin: Checkin }>('/me/checkins', body),
+  /** Ressenti du matin (accord santé requis, 409 sinon) : reste dans l'app, rien n'est envoyé à Intervals.icu. */
+  saveMorning: (body: MorningCheckin) => post<{ morning: MorningCheckin }>('/me/morning', body),
   saveActivityFeedback: (activityId: string, body: { feeling: number | null; rpe: number | null; note: string | null }) =>
     put<{ feedback: ActivityFeedback }>(`/me/activities/${encodeURIComponent(activityId)}/feedback`, body),
   moveEvent: (athleteId: string, eventId: string, date: string) =>

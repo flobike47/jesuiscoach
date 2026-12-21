@@ -1,6 +1,7 @@
 import { config } from './config.js';
 import { findUserByAthlete } from './db/repo.js';
 import { demoCareState } from './demoCare.js';
+import { clearDemoMorning } from './morningStore.js';
 import { healthConsentSince, setHealthConsent, setWeightShared, weightSharedSince } from './db/sharingRepo.js';
 
 /**
@@ -51,13 +52,17 @@ export async function healthConsent(athleteId: string): Promise<string | null> {
 
 /**
  * Choix de l'athlète connecté (identité issue de la session) : le coach ne
- * peut jamais consentir à sa place. Un retrait efface ses blessures.
+ * peut jamais consentir à sa place. Un retrait efface ses blessures et ses
+ * ressentis du matin.
  */
 export async function saveHealthConsent(me: { id: string; athleteId: string }, consent: boolean): Promise<string | null> {
   if (config.demoMode) {
     const next = consent ? ((await healthConsent(me.athleteId)) ?? new Date().toISOString()) : null;
     demoHealth.set(me.athleteId, next);
-    if (!consent) demoCareState(me.athleteId).injuries = [];
+    if (!consent) {
+      demoCareState(me.athleteId).injuries = [];
+      clearDemoMorning(me.athleteId);
+    }
     return next;
   }
   return setHealthConsent(me.id, consent);

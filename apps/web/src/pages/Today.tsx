@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Check, ChevronRight, Circle, X, Moon } from 'lucide-react';
 import { Page, Placeholder, Section, Cell, FormGauge, SkeletonList } from '@/components/ios';
 import { useMe, useSaveCheckin, useToday } from '@/hooks/useCoach';
+import { MorningCard } from '@/components/forme/MorningCard';
 import { formatDuration, formatLoad, dayShort } from '@/lib/format';
 import { TodayWorkoutCard } from '@/components/workout/TodayCard';
 import { FeedbackForm } from '@/components/workout/FeedbackForm';
@@ -115,12 +116,18 @@ export default function Today() {
             </div>
           )}
 
-          <CheckinCard
-            key={data.checkin?.day ?? 'none'}
-            today={data.today}
-            saved={data.checkin}
-            hasActivity={data.activitiesToday.length > 0}
-          />
+          {/* Le matin, avec l'accord santé : le ressenti détaillé (le même que dans Récupération).
+              Après une sortie, ou sans accord : ressenti global et effort. */}
+          {data.healthConsent && data.activitiesToday.length === 0 ? (
+            <MorningCard key={data.morning?.day ?? 'none'} today={data.today} saved={data.morning ?? null} />
+          ) : (
+            <CheckinCard
+              key={data.checkin?.day ?? 'none'}
+              today={data.today}
+              saved={data.checkin}
+              hasActivity={data.activitiesToday.length > 0}
+            />
+          )}
 
           {/* Demain */}
           {data.tomorrow.length > 0 && (

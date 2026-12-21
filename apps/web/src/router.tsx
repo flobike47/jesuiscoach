@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 import { createBrowserRouter, Navigate } from 'react-router-dom';
+import { OldAthleteForme } from '@/components/common/OldAthleteForme';
 import { RequireAuth } from '@/components/common/RequireAuth';
 import { RouteError } from '@/components/common/RouteError';
 import { PageLoader } from '@/components/common/PageLoader';
@@ -66,11 +67,14 @@ export const router = createBrowserRouter(
             // Parcours athlète : son calendrier et sa progression
             { path: 'plan', lazy: page(() => import('@/pages/MyPlan')) },
             { path: 'progres', lazy: page(() => import('@/pages/MyProgress')) },
-            { path: 'forme', lazy: page(() => import('@/pages/Forme')) },
+            { path: 'recuperation', lazy: page(() => import('@/pages/Forme')) },
+            // Ancienne adresse de l'onglet (liens des notifications déjà envoyées)
+            { path: 'forme', element: <Navigate to="/recuperation" replace /> },
             { path: 'athletes/:id', lazy: page(() => import('@/pages/Athlete')) },
             { path: 'athletes/:id/puissance', lazy: page(() => import('@/pages/AthletePower')) },
             { path: 'athletes/:id/zones', lazy: page(() => import('@/pages/AthleteZones')) },
-            { path: 'athletes/:id/forme', lazy: page(() => import('@/pages/Forme')) },
+            { path: 'athletes/:id/recuperation', lazy: page(() => import('@/pages/Forme')) },
+            { path: 'athletes/:id/forme', element: <OldAthleteForme /> },
             { path: 'athletes/:id/sorties/:activityId', lazy: page(() => import('@/pages/ActivityDetail')) },
             { path: 'activite', lazy: page(() => import('@/pages/Activity')) },
             { path: 'calendrier', lazy: page(() => import('@/pages/Calendar')) },
