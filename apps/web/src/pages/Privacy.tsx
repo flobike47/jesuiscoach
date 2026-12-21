@@ -7,8 +7,8 @@ import { H2, LegalDivider, LegalPage, List, Mail, OWNER, P, SITE } from '@/compo
  * réellement : à mettre à jour (avec la date) dès qu'un traitement change.
  */
 
-const UPDATED_FR = '4 décembre 2026';
-const UPDATED_EN = 'December 4, 2026';
+const UPDATED_FR = '21 décembre 2026';
+const UPDATED_EN = 'December 21, 2026';
 
 export default function Privacy() {
   return (
@@ -91,6 +91,15 @@ export default function Privacy() {
               donnes, et tu peux aussi demander leur effacement.
             </>,
             <>
+              <strong>Récupération (onglet Forme)</strong> : avec ce même accord, l'application lit sur Intervals.icu ta
+              HRV, ta fréquence cardiaque au repos et la durée de tes nuits, telles que ta montre les y envoie. Elle en
+              calcule un score de récupération, ton besoin et ta dette de sommeil, et une alerte de surmenage. Ces mesures
+              ne sont pas enregistrées dans sa base : elles restent en cache temporaire (6 heures au plus), comme les
+              autres indicateurs de forme lus. Elles sont visibles uniquement par toi et ton coach. Intervals.icu les
+              transmet avec ces autres indicateurs : sans ton accord, l'application les reçoit donc dans ce cache, mais ne
+              les utilise ni ne les affiche ; retirer ton accord arrête aussitôt leur utilisation.
+            </>,
+            <>
               <strong>Compteur Wahoo</strong>, seulement si tu le relies : ton identifiant Wahoo et les jetons d'accès,
               chiffrés comme celui d'Intervals.icu et jamais affichés, ainsi que la liste des séances envoyées au compteur.
               Les sorties que Wahoo renvoie sont gardées comme les autres (voir plus haut). Tout est effacé quand tu
@@ -136,7 +145,7 @@ export default function Privacy() {
             </>,
             <>
               <strong>ton consentement explicite</strong>, donné à part et jamais en acceptant les conditions, pour les
-              données de santé (blessures et limitations), le partage de l'évolution de ton poids, les valeurs de profil facultatives, le compteur Wahoo et les notifications : tu
+              données de santé (blessures et limitations, récupération), le partage de l'évolution de ton poids, les valeurs de profil facultatives, le compteur Wahoo et les notifications : tu
               le retires à tout moment en effaçant la donnée, en désactivant l'option ou en supprimant ton compte ;
             </>,
             <>
@@ -169,7 +178,8 @@ export default function Privacy() {
             <>
               Prestataires techniques : <strong>Intervals.icu</strong> (source des données), <strong>Cloudflare</strong>{' '}
               (acheminement chiffré du trafic vers le serveur), le service de notifications de ton appareil (contenu des
-              notifications : nom de l'athlète et résumé de la sortie ou de l'alerte ; pour l'athlète, nom et date d'une séance
+              notifications : nom de l'athlète et résumé de la sortie ou de l'alerte, y compris, pour une alerte de surmenage
+              envoyée à l'athlète et à son coach, l'écart de sa HRV et de sa FC au repos à sa normale ; pour l'athlète, nom et date d'une séance
               ou dates d'un repos prescrits par son coach, jamais le motif du repos) et, seulement si tu relies ton compteur
               <strong> Wahoo</strong> directement : Wahoo reçoit tes séances planifiées et te renvoie tes sorties.
             </>,
@@ -283,6 +293,15 @@ export default function Privacy() {
               deletion.
             </>,
             <>
+              <strong>Recovery (Forme tab)</strong>: with the same consent, the app reads from Intervals.icu your HRV,
+              your resting heart rate and the length of your nights, as your watch sends them there. It computes a recovery
+              score, your sleep need and sleep debt, and an overreaching alert. These measurements are not saved in its
+              database: they stay in the temporary cache (6 hours at most), like the other fitness indicators read. They
+              are visible only to you and your coach. Intervals.icu sends them together with those other indicators: without
+              your consent the app therefore receives them in that cache, but neither uses nor shows them; withdrawing your
+              consent stops using them immediately.
+            </>,
+            <>
               <strong>Wahoo computer</strong>, only if you connect it: your Wahoo user ID and access tokens, encrypted like
               the Intervals.icu one and never displayed, plus the list of workouts sent to the computer. Rides sent back by
               Wahoo are kept like the others (see above). Everything is deleted when you disconnect the computer or delete
@@ -327,7 +346,7 @@ export default function Privacy() {
             </>,
             <>
               <strong>your explicit consent</strong>, given separately and never by accepting the terms, for health data
-              (injuries and limitations), sharing your weight history,
+              (injuries and limitations, recovery), sharing your weight history,
               optional profile values, the Wahoo computer and notifications: you withdraw it at any time by deleting the data,
               turning the option off or deleting your account;
             </>,
@@ -358,7 +377,8 @@ export default function Privacy() {
             <>
               Technical providers: <strong>Intervals.icu</strong> (data source), <strong>Cloudflare</strong> (encrypted
               routing of traffic to the server), your device's push notification service (notification content:
-              athlete name and a summary of the ride or alert; for the athlete, name and date of a workout or dates of a rest
+              athlete name and a summary of the ride or alert, including, for an overreaching alert sent to the athlete and
+              their coach, how far their HRV and resting heart rate are from their usual values; for the athlete, name and date of a workout or dates of a rest
               prescribed by their coach, never the reason for the rest) and, only if you connect your <strong>Wahoo</strong>{' '}
               computer directly: Wahoo receives your planned workouts and sends back your rides.
             </>,
