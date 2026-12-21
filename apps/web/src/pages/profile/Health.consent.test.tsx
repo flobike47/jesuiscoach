@@ -60,7 +60,7 @@ describe('accord pour les données de santé', () => {
   it('le coach voit que ce n’est pas autorisé, sans pouvoir le donner ni saisir de blessure', async () => {
     state.self = false;
     setup();
-    await screen.findByText(/n’a pas autorisé l’enregistrement/);
+    await screen.findByText(/n’a pas autorisé l’app à utiliser ses données de santé/);
     expect(screen.queryByText('Oui, j’accepte')).not.toBeInTheDocument();
     expect(screen.queryByText('Signaler une blessure ou une limitation')).not.toBeInTheDocument();
   });
