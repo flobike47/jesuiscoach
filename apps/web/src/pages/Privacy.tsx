@@ -64,8 +64,9 @@ export default function Privacy() {
               Intervals.icu (un débriefing comme une note). La durée et l'effort visés restent dans l'app, comme les objectifs.
             </>,
             <>
-              <strong>Ressentis saisis dans l'app</strong> : celui du jour et, si tu le donnes, celui de chaque sortie
-              (humeur, effort perçu, note libre), conservés jusqu'à la suppression du compte. Le ressenti et l'effort perçu
+              <strong>Ressentis saisis dans l'app</strong> : le ressenti global du jour (après une sortie, ou sans l'accord
+              santé) et, si tu le donnes, celui de chaque sortie (humeur, effort perçu, note libre), conservés jusqu'à la
+              suppression du compte. Le ressenti et l'effort perçu
               d'une sortie sont aussi ajoutés à cette sortie dans Intervals.icu ; la note reste dans l'app. Un ressenti déjà
               saisi sur la sortie dans Intervals.icu (ou depuis ta montre) est repris tel quel.
             </>,
@@ -91,13 +92,19 @@ export default function Privacy() {
               donnes, et tu peux aussi demander leur effacement.
             </>,
             <>
-              <strong>Récupération (onglet Forme)</strong> : avec ce même accord, l'application lit sur Intervals.icu ta
+              <strong>Récupération (onglet Récupération)</strong> : avec ce même accord, l'application lit sur Intervals.icu ta
               HRV, ta fréquence cardiaque au repos et la durée de tes nuits, telles que ta montre les y envoie. Elle en
               calcule un score de récupération, ton besoin et ta dette de sommeil, et une alerte de surmenage. Ces mesures
               ne sont pas enregistrées dans sa base : elles restent en cache temporaire (6 heures au plus), comme les
               autres indicateurs de forme lus. Elles sont visibles uniquement par toi et ton coach. Intervals.icu les
               transmet avec ces autres indicateurs : sans ton accord, l'application les reçoit donc dans ce cache, mais ne
               les utilise ni ne les affiche ; retirer ton accord arrête aussitôt leur utilisation.
+            </>,
+            <>
+              <strong>Ressenti du matin</strong> : jambes, fatigue, stress, humeur et motivation (une réponse de 1 à 4
+              chacun) et un mot facultatif pour ton coach. Enregistré dans l'app seulement avec ce même accord santé, il
+              sert à adapter le conseil du jour ; il est visible uniquement par toi et ton coach, jamais envoyé à
+              Intervals.icu ni à un tiers. Conservé jusqu'à la suppression du compte ; retirer ton accord l'efface aussitôt.
             </>,
             <>
               <strong>Compteur Wahoo</strong>, seulement si tu le relies : ton identifiant Wahoo et les jetons d'accès,
@@ -107,7 +114,9 @@ export default function Privacy() {
             </>,
             <>
               <strong>Notifications</strong> : adresse d'abonnement fournie par ton navigateur (Apple, Google, Mozilla ou
-              Microsoft) et type d'appareil, jusqu'à ce que tu les désactives.
+              Microsoft) et type d'appareil, jusqu'à ce que tu les désactives. Si tu as donné l'accord santé, un rappel
+              t'invite chaque matin (entre 8 h et 11 h, heure de Paris) à donner ton ressenti, seulement si tu ne l'as pas
+              encore fait.
             </>,
             <>
               <strong>Conditions d'utilisation</strong> : version acceptée et date, conservées tant que ton compte existe,
@@ -132,20 +141,20 @@ export default function Privacy() {
         <H2>Finalités et base légale</H2>
         <P>
           Les données servent uniquement à faire fonctionner le coaching : afficher ta forme et tes sorties, prévenir ton
-          coach d'une nouvelle sortie ou d'une alerte (fatigue, inactivité), et synchroniser les séances avec ta montre via
-          Intervals.icu. Base légale :
+          coach d'une nouvelle sortie ou d'une alerte (fatigue, inactivité), te rappeler de donner ton ressenti du matin,
+          et synchroniser les séances avec ta montre via Intervals.icu. Base légale :
         </P>
         <List
           items={[
             <>
               <strong>le service de coaching que tu demandes</strong> en connectant ton compte Intervals.icu et en
               acceptant les <Link to="/conditions">conditions d'utilisation</Link> : identité,
-              données d'entraînement, calendrier, objectifs, ressenti et valeurs de profil demandées à la première connexion,
+              données d'entraînement, calendrier, objectifs, ressenti global et des sorties, et valeurs de profil demandées à la première connexion,
               sans lesquelles l'app ne peut pas fonctionner ;
             </>,
             <>
               <strong>ton consentement explicite</strong>, donné à part et jamais en acceptant les conditions, pour les
-              données de santé (blessures et limitations, récupération), le partage de l'évolution de ton poids, les valeurs de profil facultatives, le compteur Wahoo et les notifications : tu
+              données de santé (blessures et limitations, récupération, ressenti du matin), le partage de l'évolution de ton poids, les valeurs de profil facultatives, le compteur Wahoo et les notifications : tu
               le retires à tout moment en effaçant la donnée, en désactivant l'option ou en supprimant ton compte ;
             </>,
             <>
@@ -180,7 +189,8 @@ export default function Privacy() {
               (acheminement chiffré du trafic vers le serveur), le service de notifications de ton appareil (contenu des
               notifications : nom de l'athlète et résumé de la sortie ou de l'alerte, y compris, pour une alerte de surmenage
               envoyée à l'athlète et à son coach, l'écart de sa HRV et de sa FC au repos à sa normale ; pour l'athlète, nom et date d'une séance
-              ou dates d'un repos prescrits par son coach, jamais le motif du repos) et, seulement si tu relies ton compteur
+              ou dates d'un repos prescrits par son coach, jamais le motif du repos ; le rappel du ressenti du matin ne
+              contient aucune donnée te concernant) et, seulement si tu relies ton compteur
               <strong> Wahoo</strong> directement : Wahoo reçoit tes séances planifiées et te renvoie tes sorties.
             </>,
           ]}
@@ -267,8 +277,9 @@ export default function Privacy() {
               and effort stay in the app, as do goals.
             </>,
             <>
-              <strong>Check-ins entered in the app</strong>: the daily one and, if you give it, one per activity (mood,
-              perceived effort, free-text note), kept until account deletion. An activity's feeling and perceived effort are
+              <strong>Check-ins entered in the app</strong>: the overall daily one (after a ride, or without the health
+              consent) and, if you give it, one per activity (mood, perceived effort, free-text note), kept until account
+              deletion. An activity's feeling and perceived effort are
               also added to that activity in Intervals.icu; the note stays in the app. A feeling already entered on the
               activity in Intervals.icu (or from your watch) is shown as is.
             </>,
@@ -293,13 +304,19 @@ export default function Privacy() {
               deletion.
             </>,
             <>
-              <strong>Recovery (Forme tab)</strong>: with the same consent, the app reads from Intervals.icu your HRV,
+              <strong>Recovery (Récupération tab)</strong>: with the same consent, the app reads from Intervals.icu your HRV,
               your resting heart rate and the length of your nights, as your watch sends them there. It computes a recovery
               score, your sleep need and sleep debt, and an overreaching alert. These measurements are not saved in its
               database: they stay in the temporary cache (6 hours at most), like the other fitness indicators read. They
               are visible only to you and your coach. Intervals.icu sends them together with those other indicators: without
               your consent the app therefore receives them in that cache, but neither uses nor shows them; withdrawing your
               consent stops using them immediately.
+            </>,
+            <>
+              <strong>Morning check-in</strong>: legs, fatigue, stress, mood and motivation (an answer from 1 to 4 each)
+              and an optional note for your coach. Saved in the app only with the same health consent, it is used to adapt
+              the day's advice; it is visible only to you and your coach, never sent to Intervals.icu or to a third party.
+              Kept until account deletion; withdrawing your consent deletes it immediately.
             </>,
             <>
               <strong>Wahoo computer</strong>, only if you connect it: your Wahoo user ID and access tokens, encrypted like
@@ -309,7 +326,8 @@ export default function Privacy() {
             </>,
             <>
               <strong>Notifications</strong>: subscription endpoint provided by your browser (Apple, Google, Mozilla or
-              Microsoft) and device type, until you turn them off.
+              Microsoft) and device type, until you turn them off. If you gave the health consent, a reminder invites you
+              every morning (between 8 and 11 a.m., Paris time) to give your check-in, only if you have not done so yet.
             </>,
             <>
               <strong>Terms of use</strong>: accepted version and date, kept as long as your account exists, as proof of
@@ -334,19 +352,20 @@ export default function Privacy() {
         <H2>Purposes and legal basis</H2>
         <P>
           Data is used only to run the coaching features: showing your fitness and rides, notifying your coach of a new
-          ride or alert (fatigue, inactivity), and syncing workouts to your watch through Intervals.icu. Legal basis:
+          ride or alert (fatigue, inactivity), reminding you to give your morning check-in, and syncing workouts to your
+          watch through Intervals.icu. Legal basis:
         </P>
         <List
           items={[
             <>
               <strong>the coaching service you request</strong> by connecting your Intervals.icu account and accepting the{' '}
               <Link to="/conditions">terms of use</Link>: identity, training
-              data, calendar, goals, check-ins and the profile values asked for at first sign-in, without which the app
+              data, calendar, goals, overall and per-activity check-ins, and the profile values asked for at first sign-in, without which the app
               cannot work;
             </>,
             <>
               <strong>your explicit consent</strong>, given separately and never by accepting the terms, for health data
-              (injuries and limitations, recovery), sharing your weight history,
+              (injuries and limitations, recovery, morning check-in), sharing your weight history,
               optional profile values, the Wahoo computer and notifications: you withdraw it at any time by deleting the data,
               turning the option off or deleting your account;
             </>,
@@ -379,7 +398,8 @@ export default function Privacy() {
               routing of traffic to the server), your device's push notification service (notification content:
               athlete name and a summary of the ride or alert, including, for an overreaching alert sent to the athlete and
               their coach, how far their HRV and resting heart rate are from their usual values; for the athlete, name and date of a workout or dates of a rest
-              prescribed by their coach, never the reason for the rest) and, only if you connect your <strong>Wahoo</strong>{' '}
+              prescribed by their coach, never the reason for the rest; the morning check-in reminder contains no data about
+              you) and, only if you connect your <strong>Wahoo</strong>{' '}
               computer directly: Wahoo receives your planned workouts and sends back your rides.
             </>,
           ]}
