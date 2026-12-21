@@ -13,6 +13,10 @@ export const useFeed = () => useQuery({ queryKey: ['feed'], queryFn: api.feed })
 export const useAthleteOverview = (id: string | undefined) =>
   useQuery({ queryKey: ['athlete', id], queryFn: () => api.athleteOverview(id!), enabled: Boolean(id) });
 
+/** Onglet Forme : la wellness change au plus quelques fois par jour (cache BFF de 30 min). */
+export const useForme = (id: string | undefined) =>
+  useQuery({ queryKey: ['forme', id], queryFn: () => api.forme(id!), enabled: Boolean(id), staleTime: 10 * 60_000 });
+
 /** Tableaux de bord avancés : données lentes à changer, gardées 10 min. */
 export const usePower = (id: string | undefined) =>
   useQuery({ queryKey: ['power', id], queryFn: () => api.power(id!), enabled: Boolean(id), staleTime: 10 * 60_000 });

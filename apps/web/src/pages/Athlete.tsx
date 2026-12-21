@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import dayjs from 'dayjs';
-import { AlertTriangle, BarChart3, CalendarDays, Clock, Flag, TrendingUp, UserRound, Zap } from 'lucide-react';
+import { AlertTriangle, BarChart3, CalendarDays, Clock, Flag, HeartPulse, TrendingUp, UserRound, Zap } from 'lucide-react';
 import { Avatar, Cell, Page, Placeholder, Section, Segmented, FormGauge, SkeletonList } from '@/components/ios';
 import { useAthleteOverview, useMe } from '@/hooks/useCoach';
 import { WeekStrip } from '@/components/calendar/WeekStrip';
@@ -105,6 +105,10 @@ export function AthleteView({ id, back, title, account }: { id: string | undefin
               <Link className="chip" to={`/athletes/${enc}/zones`}>
                 <BarChart3 size={16} color="var(--green)" aria-hidden />
                 Zones
+              </Link>
+              <Link className="chip" to={`/athletes/${enc}/forme`}>
+                <HeartPulse size={16} color="var(--pink)" aria-hidden />
+                Forme
               </Link>
               {coach && (
                 <Link className="chip" to={`/calendrier?athlete=${enc}`}>

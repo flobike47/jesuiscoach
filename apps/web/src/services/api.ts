@@ -1,7 +1,7 @@
 import axios, { type AxiosInstance } from 'axios';
 import { runtimeConfig } from '@/lib/runtimeConfig';
 import type { PushTestReport } from '@/lib/push';
-import type { ActivityFeedback, Checkin, TodayView, PlannedEvent, AthleteOverview, AthleteSummary, CalendarRange, FeedItem, Me, PublicStatus, PowerView, ZonesView, ActivityView, LibraryFolder, TrainingPlan, PlanWorkout, ApplyPlanResult, SetupStatus, SavedWorkout, Sport } from '@/types';
+import type { ActivityFeedback, Checkin, TodayView, PlannedEvent, AthleteOverview, AthleteSummary, FormeView, CalendarRange, FeedItem, Me, PublicStatus, PowerView, ZonesView, ActivityView, LibraryFolder, TrainingPlan, PlanWorkout, ApplyPlanResult, SetupStatus, SavedWorkout, Sport } from '@/types';
 
 /**
  * Client unique vers le BFF. Toutes les requêtes portent le jeton de session
@@ -128,6 +128,8 @@ export const api = {
   team: () => get<{ athletes: AthleteSummary[]; errors: Array<{ id: string; error: string }> }>('/team'),
   feed: () => get<{ items: FeedItem[] }>('/feed'),
   athleteOverview: (id: string) => get<AthleteOverview>(`/athletes/${encodeURIComponent(id)}/overview`),
+  /** Onglet Forme : récupération, sommeil, charge et conseil du jour. */
+  forme: (id: string) => get<FormeView>(`/athletes/${encodeURIComponent(id)}/forme`),
   power: (id: string) => get<PowerView>(`/athletes/${encodeURIComponent(id)}/power`),
   zones: (id: string, weeks = 8) => get<ZonesView>(`/athletes/${encodeURIComponent(id)}/zones`, { weeks }),
   activity: (id: string, activityId: string) =>

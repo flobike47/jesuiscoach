@@ -1,6 +1,6 @@
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { setNavDirection } from '@/lib/navTransition';
-import { CalendarDays, Layers, LineChart, Sun, Users, type LucideIcon } from 'lucide-react';
+import { CalendarDays, HeartPulse, Layers, LineChart, Sun, Users, type LucideIcon } from 'lucide-react';
 import { useMe } from '@/hooks/useCoach';
 import { Placeholder } from '@/components/ios';
 import { IosInstallHint } from '@/components/common/IosInstallHint';
@@ -22,6 +22,7 @@ const ATHLETE_TABS: Tab[] = [
   { to: '/', label: "Aujourd'hui", icon: Sun, end: true },
   { to: '/plan', label: 'Calendrier', icon: CalendarDays },
   { to: '/progres', label: 'Progrès', icon: LineChart },
+  { to: '/forme', label: 'Forme', icon: HeartPulse },
 ];
 
 /** Coque de l'app : contenu + barre d'onglets translucide (le contenu défile dessous). */

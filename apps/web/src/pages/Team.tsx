@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { LineChart } from 'lucide-react';
+import { HeartPulse, LineChart } from 'lucide-react';
+import { STATUS_COLOR, statusLabel } from '@/lib/forme';
 import { Avatar, Cell, Page, Placeholder, Rings, Section, SkeletonList } from '@/components/ios';
 import { useTeam } from '@/hooks/useCoach';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
@@ -126,9 +127,24 @@ function AthleteRow({ athlete: a, watch }: { athlete: AthleteSummary; watch?: bo
       title={a.name}
       subtitle={subtitle}
       detail={
-        compliance && (
-          <span style={{ color: a.plannedDone === a.plannedTotal ? 'var(--green)' : 'var(--orange)' }} aria-label={`${compliance} séances faites`}>
-            {compliance}
+        (a.recovery || compliance) && (
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+            {a.recovery && (
+              <span
+                className="tabular-nums"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 3, color: a.recovery.alert ? 'var(--red)' : STATUS_COLOR[a.recovery.status], fontWeight: 600 }}
+                aria-label={`Récupération ${a.recovery.score} sur 100, ${a.recovery.alert ? 'surmenage possible' : statusLabel(a.recovery.status, 'coach')}`}
+                title="Récupération du jour"
+              >
+                <HeartPulse size={13} strokeWidth={2.4} aria-hidden />
+                {a.recovery.score}
+              </span>
+            )}
+            {compliance && (
+              <span style={{ color: a.plannedDone === a.plannedTotal ? 'var(--green)' : 'var(--orange)' }} aria-label={`${compliance} séances faites`}>
+                {compliance}
+              </span>
+            )}
           </span>
         )
       }

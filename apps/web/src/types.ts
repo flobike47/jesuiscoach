@@ -55,6 +55,65 @@ export interface AthleteSummary {
   plannedDone: number;
   plannedTotal: number;
   alerts: Alert[];
+  /** Récupération du jour (onglet Forme) ; null sans accord santé ou sans mesure. Absent des anciennes réponses. */
+  recovery?: RecoveryBadge | null;
+}
+
+/* ---------- Onglet Forme (récupération, sommeil, charge) ---------- */
+
+export type RecoveryStatus = 'green' | 'yellow' | 'red';
+
+export interface RecoveryBadge {
+  score: number;
+  status: RecoveryStatus;
+  /** Jour de la mesure (la veille si la montre n'a pas encore synchronisé). */
+  date: string;
+  alert: boolean;
+}
+
+export interface Recovery {
+  date: string;
+  score: number;
+  status: RecoveryStatus;
+  hrv: number | null;
+  hrvNormal: number | null;
+  restingHr: number | null;
+  restingHrNormal: number | null;
+  sleepSecs: number | null;
+  sleepNeedSecs: number | null;
+  /** Écart à la norme de l'athlète (positif = favorable). */
+  components: { hrv: number | null; restingHr: number | null; sleep: number | null };
+}
+
+export interface SleepSummary {
+  lastNightSecs: number | null;
+  lastNightNeedSecs: number;
+  performance: number | null;
+  needTonightSecs: number;
+  baseNeedSecs: number;
+  debtSecs: number;
+  regularity: number | null;
+  nights: number;
+}
+
+export interface FormeView {
+  date: string;
+  healthConsent: boolean;
+  recovery: Recovery | null;
+  sleep: SleepSummary | null;
+  load: { today: number; last7: number; fitness: number | null; fatigue: number | null; form: number | null; source: 'app' | 'intervals' };
+  recommendation: { level: 'rest' | 'easy' | 'moderate' | 'hard'; title: string; text: string; formOnly: boolean };
+  alert: { code: 'overreaching'; since: string; text: string } | null;
+  calibration: { days: number; needed: number };
+  history: Array<{
+    date: string;
+    score: number | null;
+    status: RecoveryStatus | null;
+    hrv: number | null;
+    restingHr: number | null;
+    sleepSecs: number | null;
+    load: number;
+  }>;
 }
 
 export interface Activity {

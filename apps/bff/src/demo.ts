@@ -145,6 +145,8 @@ function simulate(k: number, now: Date): DemoAthlete {
     w.rampRate = Math.round(((w.ctl ?? 0) - past) * 10) / 10;
   });
 
+  addDemoRecovery(k, wellness, activities);
+
   return {
     info: {
       id: `demo-${k}`,
@@ -171,6 +173,42 @@ function simulate(k: number, now: Date): DemoAthlete {
     activities: retagDemoSports(k, activities),
     events,
   };
+}
+
+/**
+ * HRV, FC au repos et durée de nuit simulées (onglet Forme). Tirage séparé :
+ * sorties et forme ne changent pas. Variété voulue : Hugo (k = 6) en
+ * surmenage sur les 4 derniers jours ; k = 5 sans HRV (montre qui ne la
+ * transmet pas) : récupération calculée sur la FC au repos et le sommeil.
+ */
+function addDemoRecovery(k: number, wellness: IntervalsWellness[], activities: IntervalsActivity[]): void {
+  const r = rng(seedOf(`recovery-${k}`));
+  const gauss = () => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
+  const loadByDay = new Map<string, number>();
+  for (const a of activities) {
+    const day = a.start_date_local.slice(0, 10);
+    loadByDay.set(day, (loadByDay.get(day) ?? 0) + (a.icu_training_load ?? 0));
+  }
+  const hrvBase = 42 + k * 4 + r() * 8;
+  const rhrBase = 44 + ((k * 3) % 11);
+  const sleepBase = (7 + r() * 0.8) * 3600;
+  wellness.forEach((w, i) => {
+    const yesterday = i > 0 ? (loadByDay.get(wellness[i - 1].id) ?? 0) : 0;
+    const heavy = yesterday > 110;
+    const daysLeft = wellness.length - 1 - i;
+    const overreached = k === 6 && daysLeft < 4;
+    const weekday = new Date(`${w.id}T12:00:00Z`).getUTCDay();
+    const weekendNight = weekday === 0 || weekday === 6;
+    let hrv = hrvBase * Math.exp(0.08 * gauss()) * (heavy ? 0.93 : 1);
+    let rhr = rhrBase + 1.2 * gauss() + (heavy ? 1.5 : 0);
+    if (overreached) {
+      hrv *= 0.7;
+      rhr += 7;
+    }
+    w.hrv = k === 5 ? null : Math.round(hrv);
+    w.restingHR = Math.round(rhr);
+    w.sleepSecs = Math.round((sleepBase + 0.45 * 3600 * gauss() + (weekendNight ? 1800 : 0) - (overreached ? 2700 : 0)) / 60) * 60;
+  });
 }
 
 /**

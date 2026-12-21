@@ -85,7 +85,7 @@ describe('AppLayout', () => {
     expect(links[3]).toHaveTextContent('Séances');
   });
 
-  it('affiche 3 onglets pour un athlète', () => {
+  it('affiche 4 onglets pour un athlète', () => {
     vi.mocked(useCoachModule.useMe).mockReturnValue(createMeResult('athlete', 'Athlète Démo'));
 
     render(
@@ -96,6 +96,7 @@ describe('AppLayout', () => {
               <Route path="/" element={<div>Aujourd'hui</div>} />
               <Route path="/plan" element={<div>Plan</div>} />
               <Route path="/progres" element={<div>Progrès</div>} />
+              <Route path="/forme" element={<div>Forme</div>} />
             </Route>
           </Routes>
         </MemoryRouter>
@@ -105,10 +106,11 @@ describe('AppLayout', () => {
     const nav = screen.getByRole('navigation', { name: 'Navigation principale' });
     const links = within(nav).getAllByRole('link');
 
-    expect(links).toHaveLength(3);
+    expect(links).toHaveLength(4);
     expect(links[0]).toHaveTextContent("Aujourd'hui");
     expect(links[1]).toHaveTextContent('Calendrier');
     expect(links[2]).toHaveTextContent('Progrès');
+    expect(links[3]).toHaveTextContent('Forme');
   });
 
   it('ne montre pas de lien Réglages dans la navigation principale', () => {
