@@ -173,22 +173,41 @@ export function loadsOfActivities(activities: IntervalsActivity[]): Map<string, 
  * Forme d'un athlète (identifiant Intervals.icu). L'appelant a déjà vérifié
  * l'accès (lui-même ou son coach).
  */
-export async function formeOf(athleteId: string, now = new Date()): Promise<FormeResponse> {
+type CalendarEvent = Awaited<ReturnType<typeof readCalendar>>['events'][number];
+
+/** Séances (noms) et repos prescrits le jour donné. */
+export function plannedOf(events: CalendarEvent[], today: string): FormeResponse['planned'] {
+  const ofToday = events.filter((e) => e.start_date_local.startsWith(today));
+  return {
+    workouts: ofToday.filter((e) => e.category === 'WORKOUT').map((e) => e.name ?? 'Séance'),
+    rest: ofToday.some((e) => e.kind === 'rest'),
+  };
+}
+
+const NOTHING_PLANNED: FormeResponse['planned'] = { workouts: [], rest: false };
+
+/**
+ * La séance prévue est un complément : si le calendrier est illisible
+ * (Intervals.icu en panne, quota épuisé), l'écran s'affiche quand même, sans
+ * elle ; `onPlannedError` permet de le journaliser.
+ */
+export async function formeOf(athleteId: string, now = new Date(), onPlannedError?: (err: unknown) => void): Promise<FormeResponse> {
   const today = isoDay(now);
   const from = isoDay(new Date(now.getTime() - FORME_WINDOW_DAYS * DAY));
   const src = await sourceFor(athleteId);
   const monday = mondayOf(today);
-  const [wellness, consent, morning, calendar] = await Promise.all([
+  const [wellness, consent, morning, planned] = await Promise.all([
     src.wellness(athleteId, from, today),
     healthConsent(athleteId),
     listMorning(athleteId, addDays(today, -(MORNING_DAYS - 1)), today, now),
-    readCalendar(athleteId, monday, addDays(monday, 7)),
+    readCalendar(athleteId, monday, addDays(monday, 7)).then(
+      (calendar) => plannedOf(calendar.events, today),
+      (err: unknown) => {
+        onPlannedError?.(err);
+        return NOTHING_PLANNED;
+      },
+    ),
   ]);
-  const ofToday = calendar.events.filter((e) => e.start_date_local.startsWith(today));
-  const planned = {
-    workouts: ofToday.filter((e) => e.category === 'WORKOUT').map((e) => e.name ?? 'Séance'),
-    rest: ofToday.some((e) => e.kind === 'rest'),
-  };
   const store = await storeOf(athleteId, src, now);
   const app = store ? await appFitness(store, from, today, wellness) : null;
   let loads: Map<string, number>;
