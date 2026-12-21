@@ -6,13 +6,15 @@ import { isoDay, summarize } from '../lib/summary.js';
 import { activeAlertCodes, coachesOf, markActivitiesSeen, purgeSeenActivities, recordSync, syncTargets, updateActiveAlerts, type SyncTarget } from '../db/repo.js';
 import { dbContext, storeSyncedActivities } from '../activityStore.js';
 import { pushConfigured, sendToUser, type PushPayload } from '../push.js';
+import { checkOverreaching } from './forme.js';
 import { sourceFor, type AthleteSource } from '../sources.js';
 import type { Alert, IntervalsActivity } from '../types.js';
 
 /**
  * Synchro périodique des sorties (toutes les SYNC_INTERVAL_MIN minutes) :
  * chaque sortie jamais vue déclenche une notification aux coachs de
- * l'athlète ; une alerte qui apparaît (fatigue, charge, inactivité) aussi.
+ * l'athlète ; une alerte qui apparaît (fatigue, charge, inactivité) aussi,
+ * ainsi qu'un surmenage repéré par la récupération (jobs/forme.ts).
  *
  * Budget Intervals.icu (100 requêtes/athlète/jour en OAuth) : une lecture
  * des sorties par passage (48/jour à 30 min), plus forme et calendrier
@@ -159,7 +161,10 @@ export async function runSync(log: FastifyBaseLogger, notify: Notify = pushNotif
   const targets = await syncTargets();
   for (const target of targets) {
     try {
-      rides += await syncAthlete(target, await sourceFor(target.intervals_athlete_id), notify, undefined, log);
+      const source = await sourceFor(target.intervals_athlete_id);
+      rides += await syncAthlete(target, source, notify, undefined, log);
+      // Alerte de surmenage (onglet Forme) : un échec n'affecte pas la synchro.
+      await checkOverreaching(target, source, notify).catch((err) => log.warn({ err, userId: target.id }, 'sync: vérification de la récupération en échec'));
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       log.warn({ err, userId: target.id }, 'sync: athlète en échec');

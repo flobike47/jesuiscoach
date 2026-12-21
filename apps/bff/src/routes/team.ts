@@ -8,6 +8,8 @@ import { appFitness, storeOf, withAppLoad } from '../activityStore.js';
 import { finishProfileOnboarding, isProfileOnboarded } from '../onboardingStore.js';
 import { hasAcceptedTerms, recordTermsAcceptance, TERMS_VERSION } from '../terms.js';
 import { fitnessPoints } from '../lib/fitness.js';
+import { loadsOfActivities, recoveryBadge } from '../forme.js';
+import { healthConsent } from '../sharingStore.js';
 import { matchPlan } from '../lib/plan.js';
 import { isoDay, summarize } from '../lib/summary.js';
 import { assertCanView, listCheckins, sourceFor, teamOf } from '../sources.js';
@@ -73,10 +75,13 @@ export async function registerTeamRoutes(app: FastifyInstance) {
         ]);
         const store = await storeOf(id, src, now);
         const app = store ? await appFitness(store, daysAgo(now, 90), isoDay(now), wellness) : null;
-        return { ...summarize(info, app?.wellness ?? wellness, activities, events, now), source: app ? ('app' as const) : ('intervals' as const) };
+        // Récupération du jour (onglet Forme) : même wellness, aucune lecture en plus ; null sans accord santé.
+        const loads = app ? new Map(app.days.map((d) => [d.date, d.load])) : loadsOfActivities(activities);
+        const recovery = recoveryBadge(wellness, loads, (await healthConsent(id)) != null, isoDay(now));
+        return { ...summarize(info, app?.wellness ?? wellness, activities, events, now), source: app ? ('app' as const) : ('intervals' as const), recovery };
       }),
     );
-    const athletes: Array<AthleteSummary & { source: 'app' | 'intervals' }> = [];
+    const athletes: Array<AthleteSummary & { source: 'app' | 'intervals'; recovery: ReturnType<typeof recoveryBadge> }> = [];
     const errors: Array<{ id: string; error: string }> = [];
     results.forEach((r, i) => {
       if (r.status === 'fulfilled') athletes.push(r.value);

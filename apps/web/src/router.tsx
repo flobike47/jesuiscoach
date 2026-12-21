@@ -66,9 +66,11 @@ export const router = createBrowserRouter(
             // Parcours athlète : son calendrier et sa progression
             { path: 'plan', lazy: page(() => import('@/pages/MyPlan')) },
             { path: 'progres', lazy: page(() => import('@/pages/MyProgress')) },
+            { path: 'forme', lazy: page(() => import('@/pages/Forme')) },
             { path: 'athletes/:id', lazy: page(() => import('@/pages/Athlete')) },
             { path: 'athletes/:id/puissance', lazy: page(() => import('@/pages/AthletePower')) },
             { path: 'athletes/:id/zones', lazy: page(() => import('@/pages/AthleteZones')) },
+            { path: 'athletes/:id/forme', lazy: page(() => import('@/pages/Forme')) },
             { path: 'athletes/:id/sorties/:activityId', lazy: page(() => import('@/pages/ActivityDetail')) },
             { path: 'activite', lazy: page(() => import('@/pages/Activity')) },
             { path: 'calendrier', lazy: page(() => import('@/pages/Calendar')) },
