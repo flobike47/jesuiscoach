@@ -140,18 +140,18 @@ function ConsentRequest({ self }: { self: boolean }) {
   if (!self) {
     return (
       <Section header="Blessures et limitations" footer="Seul l’athlète peut l’autoriser, depuis son profil (Santé).">
-        <Cell title="Non autorisé" subtitle="Cet athlète n’a pas autorisé l’app à utiliser ses données de santé (blessures, limitations et récupération)." />
+        <Cell title="Non autorisé" subtitle="Cet athlète n’a pas autorisé l’app à utiliser ses données de santé (blessures, limitations, récupération et ressenti du matin)." />
       </Section>
     );
   }
   return (
     <Section
       header="Blessures et limitations"
-      footer="Facultatif. Tu peux retirer ton accord quand tu veux : tes blessures enregistrées sont alors effacées et ta récupération n’est plus calculée."
+      footer="Facultatif. Tu peux retirer ton accord quand tu veux : tes blessures et tes ressentis du matin enregistrés sont alors effacés, et ta récupération n’est plus calculée."
     >
       <Cell
         title="Utiliser tes données de santé ?"
-        subtitle="Avec ton accord, toi et ton coach pouvez noter tes blessures et limitations (ton coach est prévenu s’il prévoit une séance à éviter), et l’app lit ta HRV, ta FC au repos et ton sommeil sur Intervals.icu pour calculer ta récupération (onglet Forme)."
+        subtitle="Avec ton accord, toi et ton coach pouvez noter tes blessures et limitations (ton coach est prévenu s’il prévoit une séance à éviter). L’app lit aussi ta HRV, ta FC au repos et ton sommeil sur Intervals.icu pour calculer ta récupération, et enregistre ton ressenti du matin (jambes, fatigue, stress, humeur, motivation), visible par ton coach (onglet Récupération). Si les notifications sont activées, un rappel t’invite à le donner chaque matin."
       />
       <Cell
         onClick={consent.isPending ? undefined : () => consent.mutate(true)}
@@ -166,13 +166,13 @@ function ConsentRequest({ self }: { self: boolean }) {
   );
 }
 
-/** Retrait de l'accord : efface toutes les blessures, donc une confirmation. */
+/** Retrait de l'accord : efface toutes les blessures et les ressentis du matin, donc une confirmation. */
 function ConsentWithdraw({ since }: { since: string }) {
   const { athleteId } = useProfileTarget();
   const consent = useHealthConsent(athleteId);
   const [confirm, setConfirm] = useState(false);
   return (
-    <Section footer={`Accord donné le ${dayjs(since).format('D MMMM YYYY')}. Le retirer efface toutes tes blessures et limitations, et arrête le calcul de ta récupération.`}>
+    <Section footer={`Accord donné le ${dayjs(since).format('D MMMM YYYY')}. Le retirer efface toutes tes blessures et limitations et tous tes ressentis du matin, et arrête le calcul de ta récupération.`}>
       <Cell
         onClick={consent.isPending ? undefined : () => (confirm ? consent.mutate(false) : setConfirm(true))}
         title={<span style={{ color: 'var(--red)' }}>{consent.isPending ? 'Retrait…' : confirm ? 'Confirmer : retirer et tout effacer' : 'Retirer mon accord'}</span>}
