@@ -8,6 +8,8 @@ import { isoDay, summarize } from '../lib/summary.js';
 import { readCalendar } from '../calendarService.js';
 import { enforceQuota } from '../ratelimit.js';
 import { listCheckins, saveCheckin, sourceFor } from '../sources.js';
+import { listMorning } from '../morningStore.js';
+import { healthConsent } from '../sharingStore.js';
 import { ACTIVITY_ID_RE, BadRequest } from '../validation.js';
 import { saveActivityFeedback } from '../activityFeedback.js';
 
@@ -68,12 +70,14 @@ export async function registerAthleteRoutes(app: FastifyInstance) {
     const src = await sourceFor(id);
     // Le calendrier de l'app (repos prescrit, types de séance, heures, séries), pas les événements
     // bruts d'Intervals.icu : mêmes lectures (sorties et événements de la semaine), en cache.
-    const [info, wellness, calendar, checkins] = await Promise.all([
+    const [info, wellness, calendar, checkins, consent, morning] = await Promise.all([
       src.athlete(id),
       // 90 jours : la forme calculée par l'app part de la wellness de J−90.
       src.wellness(id, isoDay(new Date(now.getTime() - 90 * DAY)), today),
       readCalendar(id, isoDay(monday), isoDay(new Date(sunday.getTime() + DAY))),
       listCheckins(id, today, today),
+      healthConsent(id),
+      listMorning(id, today, today, now),
     ]);
     const { activities, events } = calendar;
     // Charge de l'app quand elle existe (sinon celle d'Intervals.icu), sortie par sortie.
@@ -121,6 +125,9 @@ export async function registerAthleteRoutes(app: FastifyInstance) {
       week,
       form: { fitness: summary.fitness, fatigue: summary.fatigue, form: summary.form },
       checkin: checkins[0] ?? null,
+      // Le matin, la carte de ressenti est celle de l'onglet Récupération (accord santé requis).
+      healthConsent: consent != null,
+      morning: morning[0] ?? null,
     };
   });
 

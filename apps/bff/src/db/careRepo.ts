@@ -31,7 +31,7 @@ type Tx = Pick<Db, 'query' | 'exec'>;
  * efface les blessures) attend, ou passe avant et l'écriture est refusée.
  * Sans ce verrou, une blessure pourrait survivre au retrait de l'accord.
  */
-async function lockHealthConsent(tx: Tx, userId: string): Promise<void> {
+export async function lockHealthConsent(tx: Tx, userId: string): Promise<void> {
   const { rows } = await tx.query('select 1 from data_sharing where user_id = $1 and health_consent_at is not null for share', [userId]);
   if (rows.length === 0) throw new Conflict("Pas d'accord pour enregistrer des données de santé");
 }

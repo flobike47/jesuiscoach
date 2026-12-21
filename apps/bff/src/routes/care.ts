@@ -105,7 +105,7 @@ export async function registerCareRoutes(app: FastifyInstance) {
   /**
    * Accord de l'athlète connecté pour l'enregistrement de ses blessures et
    * limitations (donnée de santé). Lui seul décide : identité issue de la
-   * session. Le retrait efface ses blessures (même transaction).
+   * session. Le retrait efface ses blessures et ses ressentis du matin (même transaction).
    */
   app.put<{ Body: unknown }>('/me/health-consent', async (req) => {
     const me = requireUser(req);

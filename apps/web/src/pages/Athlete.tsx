@@ -106,9 +106,9 @@ export function AthleteView({ id, back, title, account }: { id: string | undefin
                 <BarChart3 size={16} color="var(--green)" aria-hidden />
                 Zones
               </Link>
-              <Link className="chip" to={`/athletes/${enc}/forme`}>
+              <Link className="chip" to={`/athletes/${enc}/recuperation`}>
                 <HeartPulse size={16} color="var(--pink)" aria-hidden />
-                Forme
+                Récupération
               </Link>
               {coach && (
                 <Link className="chip" to={`/calendrier?athlete=${enc}`}>

@@ -39,7 +39,8 @@ export async function healthConsentSince(userId: string): Promise<string | null>
 
 /**
  * Donne ou retire l'accord pour les données de santé. Un accord déjà donné
- * garde sa date. Un retrait efface aussi toutes les blessures de l'athlète,
+ * garde sa date. Un retrait efface aussi toutes les blessures et tous les
+ * ressentis du matin de l'athlète,
  * dans la même transaction : plus d'accord, plus de donnée.
  */
 export async function setHealthConsent(userId: string, consent: boolean): Promise<string | null> {
@@ -53,7 +54,10 @@ export async function setHealthConsent(userId: string, consent: boolean): Promis
        returning health_consent_at`,
       [userId, consent],
     );
-    if (!consent) await tx.query('delete from injuries where user_id = $1', [userId]);
+    if (!consent) {
+      await tx.query('delete from injuries where user_id = $1', [userId]);
+      await tx.query('delete from morning_checkins where user_id = $1', [userId]);
+    }
     return toIso(rows[0]?.health_consent_at);
   });
 }

@@ -96,7 +96,7 @@ describe('AppLayout', () => {
               <Route path="/" element={<div>Aujourd'hui</div>} />
               <Route path="/plan" element={<div>Plan</div>} />
               <Route path="/progres" element={<div>Progrès</div>} />
-              <Route path="/forme" element={<div>Forme</div>} />
+              <Route path="/recuperation" element={<div>Récupération</div>} />
             </Route>
           </Routes>
         </MemoryRouter>
@@ -110,7 +110,7 @@ describe('AppLayout', () => {
     expect(links[0]).toHaveTextContent("Aujourd'hui");
     expect(links[1]).toHaveTextContent('Calendrier');
     expect(links[2]).toHaveTextContent('Progrès');
-    expect(links[3]).toHaveTextContent('Forme');
+    expect(links[3]).toHaveTextContent('Récupération');
   });
 
   it('ne montre pas de lien Réglages dans la navigation principale', () => {

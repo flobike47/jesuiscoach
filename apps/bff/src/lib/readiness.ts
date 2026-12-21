@@ -11,6 +11,8 @@
  * termine le matin de J (HRV et FC au repos mesurées pendant cette nuit).
  */
 
+import { feelingLow, type MorningAnswers } from './morning.js';
+
 const DAY = 24 * 60 * 60 * 1000;
 const HOUR = 3600;
 
@@ -102,12 +104,27 @@ export interface OverreachingAlert {
 
 export type RecommendationLevel = 'rest' | 'easy' | 'moderate' | 'hard';
 
+/** Raison du conseil : le texte (athlète ou coach) est écrit côté web. */
+export type RecommendationReason =
+  | 'overreaching'
+  | 'recovery-red'
+  | 'recovery-yellow'
+  | 'recovery-green-tired'
+  | 'recovery-green'
+  | 'no-data'
+  | 'form-low'
+  | 'form-tired'
+  | 'form-fresh';
+
 export interface Recommendation {
   level: RecommendationLevel;
-  title: string;
-  text: string;
+  reason: RecommendationReason;
   /** Vrai si la recommandation repose sur la seule Forme (pas de mesure de récupération). */
   formOnly: boolean;
+  /** Vrai si le ressenti du matin est mauvais (il confirme, ou fait baisser le conseil d'un cran). */
+  feeling: boolean;
+  /** Vrai si le ressenti a fait baisser le conseil d'un cran. */
+  downgraded: boolean;
 }
 
 /* ---------- Outils ---------- */
@@ -320,25 +337,40 @@ export function overreachingOf(days: readonly WellnessDay[], today: string): Ove
 
 /* ---------- Recommandation ---------- */
 
+type Base = Pick<Recommendation, 'level' | 'reason' | 'formOnly'>;
+
+/** Conseil d'après les seules mesures (récupération, Forme, alerte). */
+function baseRecommendation(recovery: Recovery | null, form: number | null, alert: OverreachingAlert | null): Base {
+  if (alert) return { level: 'rest', reason: 'overreaching', formOnly: false };
+  if (recovery) {
+    if (recovery.status === 'red') return { level: 'easy', reason: 'recovery-red', formOnly: false };
+    if (recovery.status === 'yellow') return { level: 'moderate', reason: 'recovery-yellow', formOnly: false };
+    if (form != null && form < -20) return { level: 'moderate', reason: 'recovery-green-tired', formOnly: false };
+    return { level: 'hard', reason: 'recovery-green', formOnly: false };
+  }
+  if (form == null) return { level: 'moderate', reason: 'no-data', formOnly: true };
+  if (form < -25) return { level: 'easy', reason: 'form-low', formOnly: true };
+  if (form < -10) return { level: 'moderate', reason: 'form-tired', formOnly: true };
+  return { level: 'hard', reason: 'form-fresh', formOnly: true };
+}
+
+const ONE_NOTCH_DOWN: Partial<Record<RecommendationLevel, RecommendationLevel>> = { hard: 'moderate', moderate: 'easy' };
+
 /**
  * Conseil du jour : la récupération décide ; la Forme (fitness − fatigue du
  * matin) tempère un feu vert quand la fatigue accumulée est forte. Sans
- * mesure de récupération, la Forme seule.
+ * mesure de récupération, la Forme seule. Un ressenti du matin nettement
+ * mauvais (`feelingLow`) baisse le conseil d'un cran (jamais jusqu'au repos,
+ * réservé à l'alerte de surmenage) ; un bon ressenti ne le relève jamais.
  */
-export function recommendationOf(recovery: Recovery | null, form: number | null, alert: OverreachingAlert | null): Recommendation {
-  if (alert) {
-    return { level: 'rest', title: 'Repos', text: 'Signaux de surmenage : repos ou sortie très facile, et surveille les signes de maladie.', formOnly: false };
-  }
-  if (recovery) {
-    if (recovery.status === 'red') return { level: 'easy', title: 'Journée facile', text: 'Récupération basse : repos ou endurance douce, 1 h au plus.', formOnly: false };
-    if (recovery.status === 'yellow') return { level: 'moderate', title: 'Endurance', text: 'Récupération moyenne : endurance active, garde l’intensité pour un jour mieux récupéré.', formOnly: false };
-    if (form != null && form < -20) {
-      return { level: 'moderate', title: 'Qualité courte', text: 'Bien récupéré, mais fatigue accumulée : intensité courte et volume réduit.', formOnly: false };
-    }
-    return { level: 'hard', title: 'Feu vert', text: 'Bonne récupération : bon jour pour une séance intense.', formOnly: false };
-  }
-  if (form == null) return { level: 'moderate', title: 'Endurance', text: 'Pas encore assez de données : écoute tes sensations.', formOnly: true };
-  if (form < -25) return { level: 'easy', title: 'Journée facile', text: 'Forme très basse : allège la séance du jour.', formOnly: true };
-  if (form < -10) return { level: 'moderate', title: 'Endurance', text: 'Fatigue d’entraînement normale : endurance ou séance prévue sans forcer.', formOnly: true };
-  return { level: 'hard', title: 'Feu vert', text: 'Forme fraîche : bon jour pour une séance intense.', formOnly: true };
+export function recommendationOf(
+  recovery: Recovery | null,
+  form: number | null,
+  alert: OverreachingAlert | null,
+  morning: MorningAnswers | null = null,
+): Recommendation {
+  const base = baseRecommendation(recovery, form, alert);
+  const feeling = feelingLow(morning);
+  const lower = feeling ? ONE_NOTCH_DOWN[base.level] : undefined;
+  return { ...base, level: lower ?? base.level, feeling, downgraded: lower != null };
 }

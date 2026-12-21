@@ -163,7 +163,7 @@ export async function runSync(log: FastifyBaseLogger, notify: Notify = pushNotif
     try {
       const source = await sourceFor(target.intervals_athlete_id);
       rides += await syncAthlete(target, source, notify, undefined, log);
-      // Alerte de surmenage (onglet Forme) : un échec n'affecte pas la synchro.
+      // Alerte de surmenage (onglet Récupération) : un échec n'affecte pas la synchro.
       await checkOverreaching(target, source, notify).catch((err) => log.warn({ err, userId: target.id }, 'sync: vérification de la récupération en échec'));
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);

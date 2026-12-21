@@ -13,7 +13,7 @@ export const useFeed = () => useQuery({ queryKey: ['feed'], queryFn: api.feed })
 export const useAthleteOverview = (id: string | undefined) =>
   useQuery({ queryKey: ['athlete', id], queryFn: () => api.athleteOverview(id!), enabled: Boolean(id) });
 
-/** Onglet Forme : la wellness change au plus quelques fois par jour (cache BFF de 30 min). */
+/** Onglet Récupération : la wellness change au plus quelques fois par jour (cache BFF de 30 min). */
 export const useForme = (id: string | undefined) =>
   useQuery({ queryKey: ['forme', id], queryFn: () => api.forme(id!), enabled: Boolean(id), staleTime: 10 * 60_000 });
 
@@ -149,6 +149,18 @@ export function useSaveActivityFeedback(athleteId: string | undefined, activityI
       // Pastilles des listes du coach et de la fiche athlète.
       void qc.invalidateQueries({ queryKey: ['feed'] });
       void qc.invalidateQueries({ queryKey: ['athlete', athleteId] });
+    },
+  });
+}
+
+/** Ressenti du matin : relu par « Aujourd'hui » et par l'onglet Récupération (le conseil en dépend). */
+export function useSaveMorning() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: api.saveMorning,
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['today'] });
+      void qc.invalidateQueries({ queryKey: ['forme'] });
     },
   });
 }

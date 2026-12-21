@@ -1,4 +1,8 @@
 import { appFitness, storeOf } from './activityStore.js';
+import { readCalendar } from './calendarService.js';
+import { mondayOf } from './lib/dashboards.js';
+import type { MorningCheckin } from './lib/morning.js';
+import { listMorning } from './morningStore.js';
 import { isoDay } from './lib/summary.js';
 import {
   addDays,
@@ -20,19 +24,24 @@ import { sourceFor } from './sources.js';
 import type { IntervalsActivity, IntervalsWellness } from './types.js';
 
 /**
- * Onglet « Forme » : récupération du matin, sommeil, charge et conseil du
- * jour, calculés par l'app.
+ * Onglet « Récupération » : récupération du matin, ressenti, sommeil, charge
+ * et conseil du jour, calculés par l'app.
  *
  * Données : la wellness Intervals.icu des 90 derniers jours, **la même
  * lecture (même clé de cache) que l'écran Équipe et la fiche athlète** :
  * aucune requête de plus au quota. HRV, FC au repos et sommeil sont des
  * données de santé : ils ne sont lus et renvoyés qu'avec l'accord santé de
- * l'athlète (le même que pour les blessures). Rien n'est enregistré en base.
+ * l'athlète (le même que pour les blessures) et ne sont pas enregistrés en
+ * base. Le ressenti du matin, saisi dans l'app, est en base (même accord).
+ * La séance du jour vient du calendrier de la semaine, même lecture (même clé
+ * de cache) que l'écran « Aujourd'hui ».
  */
 
 const DAY = 24 * 60 * 60 * 1000;
 export const FORME_WINDOW_DAYS = 90;
 const HISTORY_DAYS = 30;
+/** Ressentis renvoyés : les 7 derniers matins (grille du coach). */
+const MORNING_DAYS = 7;
 /** Fenêtre de la lecture des sorties (même clé de cache que la fiche athlète). */
 const ACTIVITY_DAYS = 30;
 
@@ -59,6 +68,10 @@ export interface FormeResponse {
   /** Mesures HRV (ou FC au repos) disponibles pour la norme, sur le minimum requis. */
   calibration: { days: number; needed: number };
   history: FormeHistoryDay[];
+  /** Ressenti du matin : celui du jour et ceux des 7 derniers matins (vide sans accord santé). */
+  morning: { today: MorningCheckin | null; days: MorningCheckin[] };
+  /** Séances prévues aujourd'hui (noms) et repos prescrit par le coach. */
+  planned: { workouts: string[]; rest: boolean };
 }
 
 export interface FormeInput {
@@ -70,6 +83,9 @@ export interface FormeInput {
   /** Fitness, fatigue et Forme du matin ; null si inconnues. */
   fitness: { fitness: number; fatigue: number; form: number } | null;
   source: 'app' | 'intervals';
+  /** Ressentis des 7 derniers matins (vides sans accord santé). */
+  morning?: MorningCheckin[];
+  planned?: FormeResponse['planned'];
 }
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
@@ -97,6 +113,8 @@ export function buildForme(input: FormeInput): FormeResponse {
   const sleep = consent && days.some((d) => d.sleepSecs != null) ? sleepSummary(days, loads, today) : null;
   const alert = consent ? overreachingOf(days, today) : null;
   const form = input.fitness ? round1(input.fitness.form) : null;
+  const morningDays = consent ? (input.morning ?? []) : [];
+  const morningToday = morningDays.find((m) => m.day === today) ?? null;
 
   let last7 = 0;
   for (let i = 0; i < 7; i++) last7 += loads.get(addDays(today, -i)) ?? 0;
@@ -132,10 +150,12 @@ export function buildForme(input: FormeInput): FormeResponse {
       form,
       source: input.source,
     },
-    recommendation: recommendationOf(recovery, form, alert),
+    recommendation: recommendationOf(recovery, form, alert, morningToday),
     alert,
     calibration: { days: Math.max(base.lnHrv?.n ?? 0, base.restingHr?.n ?? 0), needed: MIN_BASELINE_POINTS },
     history,
+    morning: { today: morningToday, days: morningDays },
+    planned: input.planned ?? { workouts: [], rest: false },
   };
 }
 
@@ -157,7 +177,18 @@ export async function formeOf(athleteId: string, now = new Date()): Promise<Form
   const today = isoDay(now);
   const from = isoDay(new Date(now.getTime() - FORME_WINDOW_DAYS * DAY));
   const src = await sourceFor(athleteId);
-  const [wellness, consent] = await Promise.all([src.wellness(athleteId, from, today), healthConsent(athleteId)]);
+  const monday = mondayOf(today);
+  const [wellness, consent, morning, calendar] = await Promise.all([
+    src.wellness(athleteId, from, today),
+    healthConsent(athleteId),
+    listMorning(athleteId, addDays(today, -(MORNING_DAYS - 1)), today, now),
+    readCalendar(athleteId, monday, addDays(monday, 7)),
+  ]);
+  const ofToday = calendar.events.filter((e) => e.start_date_local.startsWith(today));
+  const planned = {
+    workouts: ofToday.filter((e) => e.category === 'WORKOUT').map((e) => e.name ?? 'Séance'),
+    rest: ofToday.some((e) => e.kind === 'rest'),
+  };
   const store = await storeOf(athleteId, src, now);
   const app = store ? await appFitness(store, from, today, wellness) : null;
   let loads: Map<string, number>;
@@ -176,7 +207,7 @@ export async function formeOf(athleteId: string, now = new Date()): Promise<Form
       fitness = { fitness: w.ctl, fatigue: w.atl, form };
     }
   }
-  return buildForme({ today, consent: consent != null, wellness, loads, fitness, source: app ? 'app' : 'intervals' });
+  return buildForme({ today, consent: consent != null, wellness, loads, fitness, source: app ? 'app' : 'intervals', morning, planned });
 }
 
 /** Pastille de l'écran Équipe : score de récupération du jour (ou de la veille), sans accord → null. */

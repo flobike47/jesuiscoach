@@ -195,7 +195,7 @@ describe('recommendationOf', () => {
     expect(recommendationOf(rec('green'), 0, null).level).toBe('hard');
   });
   it('un feu vert avec beaucoup de fatigue devient une qualité courte', () => {
-    expect(recommendationOf(rec('green'), -28, null)).toMatchObject({ level: 'moderate', title: 'Qualité courte' });
+    expect(recommendationOf(rec('green'), -28, null)).toMatchObject({ level: 'moderate', reason: 'recovery-green-tired' });
   });
   it('sans récupération, la Forme seule', () => {
     expect(recommendationOf(null, -30, null)).toMatchObject({ level: 'easy', formOnly: true });
